@@ -7,7 +7,7 @@ const rotatedPassword = 'rotated synthetic password';
 const recovery = new Uint8Array(32).fill(7);
 const random = () => crypto.getRandomValues(new Uint8Array(16));
 const check = (value, message) => { if (!value) throw Error(message); };
-const rejects = async (action, code) => { try { await action(); } catch (error) { check(!code || error.code === code, `expected ${code}, received ${error.code}`); return; } throw Error('expected rejection'); };
+const rejects = async (action, code) => { try { await action(); } catch (error) { check(!code || (error.detail ?? error.code) === code, `expected ${code}, received ${error.detail ?? error.code}`); return; } throw Error('expected rejection'); };
 globalThis.runFirst = async () => {
   const cases = [];
   const vault = await SQLiteVault.create({id, password});

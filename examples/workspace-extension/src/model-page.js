@@ -101,17 +101,17 @@ window.modelProof = {
       probes.push(workspace.prepare("ordinary words", [], randomId()));
       probes.push(workspace.prepare("ordinary words", [], randomId()));
       return {accepted: true};
-    } catch (error) { return {accepted: false, code: error.code}; }
+    } catch (error) { return {accepted: false, code: error.detail}; }
     finally { for (const plan of probes) plan.discard(); stalePlans = []; }
   },
   sourcePreflight() {
     try {
       const plan = workspace.prepare("👋 e\u0301 literal [[my_note]]", [], randomId());
       plan.discard(); return {blocked: false};
-    } catch (error) { return {blocked: true, code: error.code, markerIssues: error.markerIssues}; }
+    } catch (error) { return {blocked: true, code: error.detail, markerIssues: error.markerIssues}; }
   },
   async closeWorkspace() { workspace?.close(); workspace = undefined; host = undefined; pending = undefined; },
 };
-document.querySelector("#load").onclick = () => openModel().catch(error => status(error.code || "failed"));
-document.querySelector("#close").onclick = () => closeModel().catch(error => status(error.code || "failed"));
+document.querySelector("#load").onclick = () => openModel().catch(error => status(error.detail || "failed"));
+document.querySelector("#close").onclick = () => closeModel().catch(error => status(error.detail || "failed"));
 status("ready");

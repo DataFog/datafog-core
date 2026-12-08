@@ -32,7 +32,8 @@ const known = new Set([
   "storage_failure", "save_uncertain", "locked", "stale_approval", "cancelled", "already_exists", "not_found", "internal_error",
   "invalid_backup", "recovery_unavailable", "kdf_unavailable",
 ]);
-export function safeCode(error) { return known.has(error?.code) ? error.code : "internal_error"; }
+// DataFogError reports its specific failure as `detail`; HostError uses `code`.
+export function safeCode(error) { const code = error?.detail ?? error?.code; return known.has(code) ? code : "internal_error"; }
 
 export function client(worker) {
   let next = 1;

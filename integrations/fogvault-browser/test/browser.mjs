@@ -9,7 +9,7 @@ const cases = [], measurements = [], names = [], owners = new Set();
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 function require(value, message) { if (!value) throw Error(message); }
 async function rejected(run, code) {
-  try { await run(); } catch (error) { require(!code || error.code === code, `expected ${code}; received ${error.code}`); return error; }
+  try { await run(); } catch (error) { require(!code || (error.detail ?? error.code) === code, `expected ${code}; received ${error.detail ?? error.code}`); return error; }
   throw Error('expected rejection');
 }
 function findings(text) { return scan(text).map(f => ({entityType: f.entityType, matchedText: f.matchedText,
