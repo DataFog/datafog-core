@@ -59,7 +59,7 @@ try{
  proof.artifacts={tarball:{path:tarball,sha256:sha(tarball)},sourceAddon:{path:path.join(binaryRoot,nativeFilename),sha256:sha(path.join(binaryRoot,nativeFilename))},installedAddon:{path:path.join(installed,nativeFilename),sha256:sha(path.join(installed,nativeFilename))},consumerPath:consumer,packageVersion:JSON.parse(readFileSync(path.join(installed,'package.json'))).version};
  if(proof.artifacts.sourceAddon.sha256!==proof.artifacts.installedAddon.sha256)throw Error('installed addon mismatch');
  proof.nativeArtifact=nativeArtifact;
- for(const name of ['index.mjs','index.d.ts','native-loader.mjs','LICENSE','README.md','package.json'])if(sha(path.join(packageRoot,name))!==sha(path.join(installed,name)))throw Error(`installed file mismatch ${name}`);
+ for(const name of ['index.mjs','index.d.ts','native-loader.mjs','errors.js','LICENSE','README.md','package.json'])if(sha(path.join(packageRoot,name))!==sha(path.join(installed,name)))throw Error(`installed file mismatch ${name}`);
  command('typescript',process.execPath,[path.join(packageRoot,'node_modules/typescript/bin/tsc'),'--noEmit','--strict','--module','nodenext','--target','es2022','--lib','es2022,dom',path.join(consumer,'test/types.ts')],{cwd:consumer});
  proof.installedTypesVerified=true;
  const stdout=command('installed-consumer',process.execPath,['--expose-gc','--test','--test-reporter=tap',path.join(consumer,'test/consumer.mjs')],{cwd:consumer,env:{DATAFOG_FOGVAULT_NODE_IMPORT:'@datafog/core-fogvault-node',DATAFOG_NODE_TEST_TMP:path.join(run,'sqlite-fixtures'),DATAFOG_NODE_AUTHENTICATED_FIXTURE:fixturePath}});

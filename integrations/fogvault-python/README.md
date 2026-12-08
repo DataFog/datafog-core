@@ -167,9 +167,10 @@ shared `DFVBRG01` namespace/record/complete-head binding.
   16 MiB. Core applies its own semantic and resource bounds afterward. Bytes in
   dictionaries represent only fixed 16-byte IDs; bundle/feed bytes have separate
   bounded transports. These logical bounds are not a peak-memory SLA.
-- `FogVaultWorkspaceError` exposes a content-free `code`. Core failures retain
+- `FogVaultWorkspaceError` exposes a catalog `code`, such as `vault.closed`,
+  the specific `detail`, and the `action` that resolves it. Core failures retain
   finding/input indexes, marker ranges and review conflicts. An
-  `OutcomeUnknown` or `saved_but_not_activated` error includes its exact
+  `outcome_unknown` or `saved_but_not_activated` error includes its exact
   `request_id` bytes. Error messages do not copy passwords, paths, source text
   or raw provider details.
 

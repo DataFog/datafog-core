@@ -1,5 +1,6 @@
 //! Optional password-only Python transport over the existing Rust persistence owner.
-use datafog_fogvault_native::{Change, Error, Owner, core, vault};
+use datafog_core::errors::Code;
+use datafog_fogvault_native::{Change, Error, Owner, adapter_code, core, vault};
 use pyo3::{
     create_exception,
     exceptions::PyValueError,
@@ -15,12 +16,23 @@ mod stream;
 mod transport;
 
 create_exception!(datafog_fogvault, FogVaultWorkspaceError, PyValueError);
-fn fail(py: Python<'_>, code: &str) -> PyErr {
-    let e = FogVaultWorkspaceError::new_err(code.to_owned());
-    if let Err(attach) = e.value(py).setattr("code", code) {
-        return attach;
+/// Exception with the catalog message and the catalog `code`, `detail`, and
+/// `action` attributes. `detail` is the specific failure.
+fn catalog_failure(py: Python<'_>, code: Code, detail: &str) -> PyErr {
+    let e = FogVaultWorkspaceError::new_err(code.message());
+    let attach = || -> PyResult<()> {
+        let value = e.value(py);
+        value.setattr("code", code.as_str())?;
+        value.setattr("detail", detail)?;
+        value.setattr("action", code.action().as_str())
+    };
+    match attach() {
+        Ok(()) => e,
+        Err(error) => error,
     }
-    e
+}
+fn fail(py: Python<'_>, detail: &str) -> PyErr {
+    catalog_failure(py, adapter_code(detail), detail)
 }
 fn unknown_outcome(py: Python<'_>, request_id: [u8; 16]) -> PyErr {
     let exception = fail(py, "outcome_unknown");
@@ -37,26 +49,13 @@ fn unknown_outcome(py: Python<'_>, request_id: [u8; 16]) -> PyErr {
     }
 }
 fn native_error(py: Python<'_>, error: Error) -> PyErr {
-    let (code, request) = match &error {
-        Error::Core(e) => (e.code.as_str(), None),
-        Error::Vault(e) => (
-            e.code(),
-            match e {
-                vault::Error::OutcomeUnknown { request_id } => Some(*request_id),
-                _ => None,
-            },
-        ),
-        Error::BindingMismatch => ("binding_mismatch", None),
-        Error::ApprovalRequired => ("approval_required", None),
-        Error::DestinationOccupied => ("occupied_destination", None),
-        Error::ForeignChange => ("foreign_plan", None),
-        Error::ReopenRequired => ("owner_closed", None),
-        Error::RevisionExhausted | Error::PreparationLimit => ("resource_limit", None),
-        Error::SavedButNotActivated { request_id } => {
-            ("saved_but_not_activated", Some(*request_id))
-        }
+    let request = match &error {
+        Error::Vault(vault::Error::OutcomeUnknown { request_id })
+        | Error::SavedButNotActivated { request_id } => Some(*request_id),
+        _ => None,
     };
-    let exception = fail(py, code);
+    let (code, detail) = error.report();
+    let exception = catalog_failure(py, code, detail);
     if let Some(request) = request
         && let Err(e) = exception
             .value(py)

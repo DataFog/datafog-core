@@ -24,7 +24,9 @@ export interface Committed {head:Head;receipt:Receipt;recordRevision:string;prev
 export interface PolicyEdits {rules:readonly {entityType:string;rule:'hide'|'keep'|null}[];choices:readonly {entityType:string;value:string;disposition:'keep'|'not_sensitive'|null}[]}
 export interface Delivered {bytes:number;codepoints:number;utf16:number;restoredMarkers:number}
 export interface RestoreChunk {text:string;complete:boolean;delivered:Delivered}
-export class DataFogVaultError extends Error {readonly code:string;readonly requestId?:readonly number[];readonly requiresReopen?:boolean;readonly markerIssues?:MarkerIssue[];readonly complete?:boolean;readonly delivered?:Delivered}
+export type DataFogErrorCode = "scan.invalid_settings" | "scan.input_too_large" | "model.timeout" | "model.busy" | "model.unavailable" | "model.cancelled" | "review.overlapping_findings" | "placeholder.invalid" | "placeholder.unknown" | "placeholder.unsupported_version" | "token.expired" | "token.unavailable" | "key.unavailable" | "vault.closed" | "vault.changed_elsewhere" | "vault.busy" | "vault.full" | "vault.save_uncertain" | "vault.storage_failed" | "vault.wrong_credentials" | "vault.unsafe_storage" | "vault.unreadable" | "vault.unsupported_version" | "internal.invalid_request" | "internal.unexpected";
+export type DataFogErrorAction = "retry" | "reload" | "change_settings" | "edit_text" | "update" | "report_issue" | "none";
+export class DataFogVaultError extends Error {readonly code:DataFogErrorCode;readonly detail:string;readonly action:DataFogErrorAction;readonly requestId?:readonly number[];readonly requiresReopen?:boolean;readonly markerIssues?:MarkerIssue[];readonly complete?:boolean;readonly delivered?:Delivered}
 export class PreparedChange {
  private constructor();
  previews(tenant:string):Preview[];

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-export const nativeFiles = ['index.mjs','index.d.ts','native-loader.mjs','package.json','README.md','LICENSE'];
+export const nativeFiles = ['index.mjs','index.d.ts','native-loader.mjs','errors.js','package.json','README.md','LICENSE'];
 const allowed = new Set(['linux-x64-gnu','darwin-arm64','darwin-x64','win32-x64-msvc']);
 const failure = message => {const error = new Error(message);error.code='unsupported_native_target';throw error;};
 export function nativeTarget(platform=process.platform, arch=process.arch, header=process.report.getReport().header) {

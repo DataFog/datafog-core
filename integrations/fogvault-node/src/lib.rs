@@ -1,5 +1,6 @@
 //! Thin N-API ownership/transport layer; all save and Core authority stays in Owner.
-use datafog_fogvault_native::{self as bridge, Change, Owner, core, vault};
+use datafog_core::errors::Code;
+use datafog_fogvault_native::{self as bridge, Change, Owner, adapter_code, core, vault};
 use napi::{Error, Status, bindgen_prelude::Buffer};
 use napi_derive::napi;
 use serde::{Deserialize, de::DeserializeOwned};
@@ -12,36 +13,31 @@ use zeroize::Zeroizing;
 
 type Result<T> = napi::Result<T>;
 const MAX_TRANSPORT: usize = core::MAX_BUNDLE_BYTES;
-fn fail(code: &str) -> Error {
-    Error::new(
-        Status::GenericFailure,
-        json!({"code":code,"message":code}).to_string(),
-    )
+/// Error thrown to JavaScript with a catalog report, plus context, as its message.
+fn reported(code: Code, detail: &str, context: Value) -> Error {
+    let mut value = code.report(detail);
+    if let Value::Object(context) = context {
+        value.extend(context);
+    }
+    Error::new(Status::GenericFailure, Value::Object(value).to_string())
+}
+fn fail(detail: &str) -> Error {
+    reported(adapter_code(detail), detail, json!({}))
 }
 fn mapped(error: bridge::Error) -> Error {
-    let value = match error {
+    let (code, detail) = error.report();
+    let context = match error {
         bridge::Error::Core(e) => {
-            json!({"code":e.code.as_str(),"findingIndex":e.finding_index,"inputIndex":e.input_index,"markerIssues":e.marker_issues.iter().map(issue).collect::<Vec<_>>(),"reviewConflicts":e.review_conflicts})
+            json!({"findingIndex":e.finding_index,"inputIndex":e.input_index,"markerIssues":e.marker_issues.iter().map(issue).collect::<Vec<_>>(),"reviewConflicts":e.review_conflicts})
         }
-        bridge::Error::Vault(vault::Error::OutcomeUnknown { request_id }) => {
-            json!({"code":"outcome_unknown","requestId":request_id,"requiresReopen":true})
+        bridge::Error::Vault(vault::Error::OutcomeUnknown { request_id })
+        | bridge::Error::SavedButNotActivated { request_id } => {
+            json!({"requestId":request_id,"requiresReopen":true})
         }
-        bridge::Error::SavedButNotActivated { request_id } => {
-            json!({"code":"saved_but_not_activated","requestId":request_id,"requiresReopen":true})
-        }
-        bridge::Error::Vault(e) => {
-            json!({"code":match e { vault::Error::Conflict=>"vault_conflict", vault::Error::NotFound=>"not_found", vault::Error::ResourceLimit=>"resource_limit", vault::Error::Capacity=>"capacity", vault::Error::Locked|vault::Error::StaleSession=>"vault_locked", vault::Error::OperationIdReuse=>"operation_id_reuse", vault::Error::Exists=>"destination_occupied", vault::Error::UnsupportedCapability=>"unsupported_capability",_=>"vault_error" },"requiresReopen":true})
-        }
-        bridge::Error::ApprovalRequired => json!({"code":"approval_required"}),
-        bridge::Error::DestinationOccupied => json!({"code":"destination_occupied"}),
-        bridge::Error::BindingMismatch => json!({"code":"binding_mismatch"}),
-        bridge::Error::ForeignChange => json!({"code":"foreign_change"}),
-        bridge::Error::ReopenRequired => json!({"code":"reopen_required","requiresReopen":true}),
-        bridge::Error::RevisionExhausted | bridge::Error::PreparationLimit => {
-            json!({"code":"resource_limit"})
-        }
+        bridge::Error::Vault(_) | bridge::Error::ReopenRequired => json!({"requiresReopen":true}),
+        _ => json!({}),
     };
-    Error::new(Status::GenericFailure, value.to_string())
+    reported(code, detail, context)
 }
 fn parse<T: DeserializeOwned>(text: &str) -> Result<T> {
     if text.len() > MAX_TRANSPORT {
@@ -61,7 +57,11 @@ fn progress(p: core::RestoreProgress) -> Value {
     json!({"bytes":p.bytes,"codepoints":p.codepoints,"utf16":p.utf16,"restoredMarkers":p.restored_markers})
 }
 fn stream_error(e: core::StreamFailure) -> Error {
-    Error::new(Status::GenericFailure,json!({"code":e.error.code.as_str(),"complete":false,"delivered":progress(e.delivered),"markerIssues":e.error.marker_issues.iter().map(issue).collect::<Vec<_>>(),"reviewConflicts":e.error.review_conflicts}).to_string())
+    reported(
+        e.error.code.code(),
+        e.error.code.as_str(),
+        json!({"complete":false,"delivered":progress(e.delivered),"markerIssues":e.error.marker_issues.iter().map(issue).collect::<Vec<_>>(),"reviewConflicts":e.error.review_conflicts}),
+    )
 }
 fn head(h: core::Head) -> Value {
     json!({"revision":h.revision.to_string(),"commitId":h.commit_id})
@@ -338,7 +338,7 @@ impl NativeOwner {
         Ok(())
     }
     fn owner(&self) -> Result<&Owner> {
-        self.owner.as_ref().ok_or_else(|| fail("closed_owner"))
+        self.owner.as_ref().ok_or_else(|| fail("owner_closed"))
     }
     fn admit_plan(&self) -> Result<()> {
         if self.changes.len() >= 32 {
@@ -744,7 +744,7 @@ impl NativeOwner {
                     request_id: [u8; 16],
                 }
                 let a: A = parse(&input)?;
-                let o = self.owner.as_mut().ok_or_else(|| fail("closed_owner"))?;
+                let o = self.owner.as_mut().ok_or_else(|| fail("owner_closed"))?;
                 let c = self
                     .changes
                     .get_mut(&a.handle)
@@ -776,7 +776,7 @@ impl NativeOwner {
                 let r = self
                     .owner
                     .as_mut()
-                    .ok_or_else(|| fail("closed_owner"))?
+                    .ok_or_else(|| fail("owner_closed"))?
                     .reconcile(id)
                     .map_err(mapped)?;
                 self.changes.clear();
@@ -995,7 +995,9 @@ mod tests {
             request_id,
         }));
         let value: Value = serde_json::from_str(&error.reason).unwrap();
-        assert_eq!(value["code"], "outcome_unknown");
+        assert_eq!(value["code"], "vault.save_uncertain");
+        assert_eq!(value["detail"], "outcome_unknown");
+        assert_eq!(value["action"], "reload");
         assert_eq!(value["requestId"], json!(request_id));
         assert_eq!(value["requiresReopen"], true);
         assert!(value.get("text").is_none());
@@ -1015,6 +1017,7 @@ mod tests {
             .call("synthetic".into(), "head".into(), "null".into())
             .unwrap_err();
         let value: Value = serde_json::from_str(&error.reason).unwrap();
-        assert_eq!(value["code"], "wrong_thread");
+        assert_eq!(value["code"], "internal.invalid_request");
+        assert_eq!(value["detail"], "wrong_thread");
     }
 }

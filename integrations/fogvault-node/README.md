@@ -136,7 +136,9 @@ is not guaranteed. A retained child keeps its owner alive, so dropping only the
 owner variable is not a lock operation. Explicit lock/close always revokes all
 children, including retained children.
 
-Unknown-save errors retain `requestId` and `requiresReopen`. Keep the operation
+`DataFogVaultError` exposes a catalog `code`, such as `vault.closed`, the
+specific `detail`, and the `action` that resolves it. Unknown-save errors retain
+`requestId` and `requiresReopen`. Keep the operation
 identity in trusted host state. `owner.reconcile(tenant, requestId)` leaves Core
 closed. After process loss, `NativeWorkspace.reconcileExisting` opens only the
 registered locked vault and reconciles the exact request, returning a receipt

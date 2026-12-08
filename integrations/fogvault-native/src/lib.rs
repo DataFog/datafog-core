@@ -7,6 +7,8 @@
 pub use datafog_core::workspace as core;
 pub use fogvault_native as vault;
 pub mod application;
+mod errors;
+pub use errors::{ADAPTER_DETAILS, adapter_code};
 
 use core::{Head, PreparedChange, PublicId, Workspace, WorkspaceError};
 use std::{

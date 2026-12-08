@@ -122,7 +122,8 @@ export default {
         "invalid_key_material",
         "key_provider_error",
         "kdf_unavailable",
-        "credential_store_unavailable"
+        "credential_store_unavailable",
+        "key_request_cancelled"
       ]
     },
     "vault.closed": {
@@ -136,7 +137,8 @@ export default {
         "import_closed",
         "import_requires_reopen",
         "closed_owner",
-        "workspace_closed"
+        "workspace_closed",
+        "vault_locked"
       ]
     },
     "vault.changed_elsewhere": {
@@ -162,7 +164,8 @@ export default {
       "action": "none",
       "message": "The vault has reached its size limit.",
       "details": [
-        "resource_limit"
+        "resource_limit",
+        "capacity"
       ]
     },
     "vault.save_uncertain": {
@@ -206,7 +209,8 @@ export default {
         "invalid_backup",
         "invalid_envelope",
         "invalid_import",
-        "vault_integrity"
+        "vault_integrity",
+        "crypto_failed"
       ]
     },
     "vault.unsupported_version": {
@@ -260,7 +264,10 @@ export default {
         "resource_limit",
         "invalid_input",
         "invalid_key_selector",
-        "stale_review"
+        "stale_review",
+        "invalid_key",
+        "not_found",
+        "unsupported_capability"
       ]
     },
     "internal.unexpected": {
@@ -272,7 +279,8 @@ export default {
         "cleanup_failed",
         "native_error",
         "offset_conversion_failed",
-        "serialization_failed"
+        "serialization_failed",
+        "vault_error"
       ]
     }
   }

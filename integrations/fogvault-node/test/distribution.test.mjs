@@ -63,3 +63,7 @@ test('assembly packs all three observed targets and rejects absent, duplicate or
   rmSync(path.join(input,'windows-2025'),{recursive:true});assert.throws(()=>assemble(input,path.join(directory,'missing'),revision),/three/);
  }finally{rmSync(directory,{recursive:true,force:true});}
 });
+test('error catalog copy matches Core',async()=>{
+ const copy=(await import('../errors.js')).default;
+ assert.deepEqual(copy,JSON.parse(readFileSync(path.join(root,'../../crates/core/errors.json'),'utf8')));
+});

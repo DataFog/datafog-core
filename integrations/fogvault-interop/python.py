@@ -33,7 +33,7 @@ try:
         owner.restore_in_conversation(tenant, pending["previews"][0], ident("logicalId"))
         raise AssertionError("Unconfirmed send unexpectedly restored")
     except FogVaultWorkspaceError as error:
-        assert error.code == "conversation_pending"
+        assert error.detail == "conversation_pending"
     change = owner.prepare_observed_send(tenant, intent, ident("logicalId"),
         "synthetic-interop", "synthetic-interop-chat",
         {"id": ident("observeOperation"), "occurredAtMs": c["maximumTime"]})

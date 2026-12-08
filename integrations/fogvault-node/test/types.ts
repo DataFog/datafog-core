@@ -1,4 +1,4 @@
-import {NativeWorkspace,PreparedChange,type CreateOptions,type Committed} from '@datafog/core-fogvault-node';
+import {NativeWorkspace,PreparedChange,DataFogVaultError,type CreateOptions,type Committed,type DataFogErrorCode,type DataFogErrorAction} from '@datafog/core-fogvault-node';
 const id=new Uint8Array(16);
 const options:CreateOptions={tenant:'tenant',protectedControlPath:'control',vaultPath:'vault.sqlite',password:id,recordId:id,namespace:id,operationId:id,requestId:id,profile:'password_only'};
 const workspace=NativeWorkspace.createNew(options);
@@ -15,3 +15,11 @@ new PreparedChange();
 NativeWorkspace.openExisting({...options,expectedHead:{revision:1,commitId:id}});
 // @ts-expect-error direct save/activation authority is not exposed.
 workspace.activateSaved(change);
+declare const failure:DataFogVaultError;
+const failureCode:DataFogErrorCode=failure.code;
+const failureAction:DataFogErrorAction=failure.action;
+const failureDetail:string=failure.detail;
+void failureCode;void failureAction;void failureDetail;
+// @ts-expect-error codes are catalog codes, not free-form strings.
+const unknownCode:DataFogErrorCode='resource_limit';
+void unknownCode;
