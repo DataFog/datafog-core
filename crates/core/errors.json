@@ -24,8 +24,7 @@
       "action": "edit_text",
       "message": "The text is too long to check at once.",
       "details": [
-        "resource_limit",
-        "invalid_configuration"
+        "resource_limit"
       ]
     },
     "model.timeout": {

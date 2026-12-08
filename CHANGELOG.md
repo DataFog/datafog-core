@@ -12,6 +12,8 @@ Earlier release notes are in [docs/releases](docs/releases/).
   code's action and default message, `Action` with its default line, and
   `REPORT_EMAIL`. `workspace::ErrorCode::code()` maps each workspace failure to
   its catalog code.
+- `PrivacyErrorCode::code()` maps each scanning and transformation failure to
+  its catalog code.
 
 ### Changed
 
