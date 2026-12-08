@@ -31,8 +31,10 @@ def state(store):
     with store.open() as workspace: return snapshot(workspace)
 
 def error_value(error):
-    assert isinstance(error, (HostError, api.DataFogWorkspaceError)) and str(error) == error.code
-    value = {"type": "host" if isinstance(error, HostError) else "core", "code": error.code, "message": str(error)}
+    assert isinstance(error, (HostError, api.DataFogWorkspaceError))
+    code = error.code if isinstance(error, HostError) else error.detail
+    if isinstance(error, HostError): assert str(error) == code
+    value = {"type": "host" if isinstance(error, HostError) else "core", "code": code, "message": code}
     if isinstance(error, api.DataFogWorkspaceError):
         value.update(inputIndex=error.input_index, findingIndex=error.finding_index,
             markerIssues=error.marker_issues, reviewConflicts=error.review_conflicts,

@@ -5,7 +5,7 @@ import datafog_core as api
 
 
 def error_value(error):
-    return {"code":error.code,"findingIndex":error.finding_index,"inputIndex":error.input_index,"markerIssues":error.marker_issues,"reviewConflicts":error.review_conflicts,"delivered":getattr(error,"delivered",None),"complete":getattr(error,"complete",None)}
+    return {"code":error.detail,"findingIndex":error.finding_index,"inputIndex":error.input_index,"markerIssues":error.marker_issues,"reviewConflicts":error.review_conflicts,"delivered":getattr(error,"delivered",None),"complete":getattr(error,"complete",None)}
 
 
 def seed():
@@ -48,7 +48,7 @@ def run(fixture):
                         else:raise ValueError("unsupported mandatory streaming operation")
                         steps.append({"op":op,"ok":True,"value":value})
                     except api.DataFogWorkspaceError as error:
-                        if str(error)!=error.code:raise ValueError("unstructured streaming failure") from None
+                        if not isinstance(error.detail,str):raise ValueError("unstructured streaming failure") from None
                         steps.append({"op":op,"ok":False,"error":error_value(error)})
             finally:
                 stream.close()

@@ -71,7 +71,7 @@ with ModelSession.open(config) as session:
     try:
         session.scan_model(texts[0], cancellation=cancellation)
     except DataFogModelError as error:
-        assert error.code == "model_cancelled"
+        assert error.detail == "model_cancelled"
     else:
         raise AssertionError("cancelled request returned findings")
     assert session.scan_model("").findings == []  # Cancellation before execution permits reuse.
@@ -108,13 +108,13 @@ assert session.describe() == report["descriptor"]
 try:
     session.scan("")
 except DataFogModelError as error:
-    assert error.code == "model_session_closed"
+    assert error.detail == "model_session_closed"
 else:
     raise AssertionError("closed session accepted inference")
 try:
     ModelSession.open(dict(config, manifest_sha256="0" * 64))
 except DataFogModelError as error:
-    assert error.code == "model_load_failed" and error.reason == "integrity_mismatch"
+    assert error.detail == "model_load_failed" and error.reason == "integrity_mismatch"
     assert config["bundle"] not in str(error)
 else:
     raise AssertionError("invalid model identity accepted")

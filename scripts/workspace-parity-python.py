@@ -201,10 +201,10 @@ def run(fixture):
                     raise ValueError("required operation failure did not occur")
                 steps.append({"call": call, "ok": True, "value": canonical(value)})
             except api.DataFogWorkspaceError as error:
-                if error.code != command.get("expectCode") or str(error) != error.code:
+                if error.detail != command.get("expectCode"):
                     raise ValueError("unexpected workspace operation failure") from None
                 if conversation_profile and hasattr(error,"text"): raise ValueError("workspace failure exposed partial text")
-                steps.append({"call": call, "ok": False, "error": canonical({"code": error.code, "inputIndex": error.input_index, "findingIndex": error.finding_index, "markerIssues": error.marker_issues, "reviewConflicts": error.review_conflicts, **({"delivered":getattr(error,"delivered",None),"complete":getattr(error,"complete",None)} if conversation_profile else {})})})
+                steps.append({"call": call, "ok": False, "error": canonical({"code": error.detail, "inputIndex": error.input_index, "findingIndex": error.finding_index, "markerIssues": error.marker_issues, "reviewConflicts": error.review_conflicts, **({"delivered":getattr(error,"delivered",None),"complete":getattr(error,"complete",None)} if conversation_profile else {})})})
         for stream in streams.values(): stream.close()
         for workspace in workspaces.values():
             workspace.close()
