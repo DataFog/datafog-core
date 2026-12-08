@@ -25,7 +25,7 @@
     "workspaceContractVersion"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "871c266631a2ddd2c7ab9595b8fe7ef729c68976062cc7ba963455153c7c28ed"
+   "declarationsSha256": "a62cc8e66b6cf5ccbaa633b307db6c973feb3ac1c9a281939894aadb1a9febce"
   },
   "wasm": {
    "runtime": "bindings/wasm/index.js",
@@ -47,7 +47,7 @@
     "workspaceContractVersion"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "585bbc8605d2cc68e50ea88961f5a98767008988cd1d8dc0dca27874fb6c7d35"
+   "declarationsSha256": "45ee5247357ea52e1c9be2ce22b7ec6f2ca68749285c3861c9ea5b550dab2734"
   },
   "python": {
    "runtime": "bindings/python/python/datafog_core/__init__.py",
