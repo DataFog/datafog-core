@@ -31,7 +31,7 @@ impl Registry {
         self.0.retain(|stream| stream.strong_count() != 0);
         self.0
             .try_reserve(1)
-            .map_err(|_| failure(ErrorCode::ResourceLimit))?;
+            .map_err(|_| failure(ErrorCode::ArithmeticLimit))?;
         let inner = Arc::new(Mutex::new(Adapter { inner, encoding }));
         self.0.push(Arc::downgrade(&inner));
         Ok(NativeRestoreStream { inner })
@@ -122,7 +122,7 @@ struct Chunk<'a> {
     complete: bool,
 }
 fn value<T: Serialize>(value: &T) -> Result<String, Error> {
-    serde_json::to_string(value).map_err(|_| failure(ErrorCode::ResourceLimit))
+    serde_json::to_string(value).map_err(|_| failure(ErrorCode::ArithmeticLimit))
 }
 fn stream_error(failure: workspace::StreamFailure) -> Error {
     let issues: Vec<_> = failure
@@ -131,7 +131,11 @@ fn stream_error(failure: workspace::StreamFailure) -> Error {
         .iter()
         .map(marker_issue_value)
         .collect();
-    Error::new(Status::GenericFailure, json!({"code":failure.error.code.as_str(),"message":failure.error.code.as_str(),"findingIndex":failure.error.finding_index,"inputIndex":failure.error.input_index,"markerIssues":issues,"reviewConflicts":failure.error.review_conflicts,"delivered":Progress::from(failure.delivered),"complete":false}).to_string())
+    crate::js_error(
+        failure.error.code.code(),
+        failure.error.code.as_str(),
+        json!({"findingIndex":failure.error.finding_index,"inputIndex":failure.error.input_index,"markerIssues":issues,"reviewConflicts":failure.error.review_conflicts,"delivered":Progress::from(failure.delivered),"complete":false}),
+    )
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

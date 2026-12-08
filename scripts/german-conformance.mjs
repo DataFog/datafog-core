@@ -47,7 +47,7 @@ export function verifyGerman(api, records) {
   for (const config of [{locale:""},{locale:" \t"},{locale:null},{locale:1},{locales:["de"]}]) {
     for (const call of [() => api.scan("",config),() => api.scanStructured({},config)]) {
       let rejected = false;
-      try { call(); } catch (error) { rejected = error.code === "invalid_configuration"; }
+      try { call(); } catch (error) { rejected = error.detail === "invalid_configuration"; }
       if (!rejected) throw new Error("malformed scan config accepted");
     }
   }

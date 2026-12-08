@@ -1,4 +1,6 @@
+use datafog_core::errors::Code;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use wasm_bindgen::prelude::*;
 mod workspace;
 
@@ -88,10 +90,13 @@ fn utf16_range(
     index: &mut datafog_core::TextIndex<'_>,
     range: datafog_core::TextRange,
 ) -> Result<TextRange, JsValue> {
-    index
-        .utf16_range(range)
-        .map(TextRange::from)
-        .map_err(|error| JsValue::from_str(&error.to_string()))
+    index.utf16_range(range).map(TextRange::from).map_err(|_| {
+        js_error(
+            Code::InternalUnexpected,
+            "offset_conversion_failed",
+            json!({}),
+        )
+    })
 }
 
 fn finding_from_core(
@@ -110,21 +115,48 @@ fn finding_from_core(
     })
 }
 
+/// Error report: the catalog fields plus the given context.
+pub(crate) fn error_report(
+    code: Code,
+    detail: &str,
+    context: serde_json::Value,
+) -> serde_json::Value {
+    let mut report = code.report(detail);
+    if let serde_json::Value::Object(context) = context {
+        report.extend(context);
+    }
+    serde_json::Value::Object(report)
+}
+
+/// Error thrown to JavaScript as a JSON error report.
+pub(crate) fn js_error(code: Code, detail: &str, context: serde_json::Value) -> JsValue {
+    JsValue::from_str(&error_report(code, detail, context).to_string())
+}
+
+fn serialization_error() -> JsValue {
+    js_error(Code::InternalUnexpected, "serialization_failed", json!({}))
+}
+
 fn privacy_error(error: datafog_core::PrivacyError) -> JsValue {
-    JsValue::from_str(
-        &serde_json::json!({
-            "code": error.code().as_str(),
+    js_error(
+        error.code().code(),
+        error.code().as_str(),
+        json!({
             "reason": error.reason().map(datafog_core::PrivacyErrorReason::as_str),
-            "message": error.to_string(),
             "path": error.path(),
             "findingIndex": error.finding_index(),
-        })
-        .to_string(),
+        }),
     )
 }
 
 fn config_value(config: JsValue) -> Result<serde_json::Value, JsValue> {
-    serde_wasm_bindgen::from_value(config).map_err(|error| JsValue::from_str(&error.to_string()))
+    serde_wasm_bindgen::from_value(config).map_err(|_| {
+        js_error(
+            Code::ScanInvalidSettings,
+            "invalid_configuration",
+            json!({"reason": "invalid_type", "path": ""}),
+        )
+    })
 }
 
 fn result_to_js(
@@ -144,7 +176,7 @@ fn result_to_js(
         text: result.text,
     };
 
-    serde_wasm_bindgen::to_value(&result).map_err(|error| JsValue::from_str(&error.to_string()))
+    serde_wasm_bindgen::to_value(&result).map_err(|_| serialization_error())
 }
 
 #[wasm_bindgen]
@@ -161,13 +193,18 @@ pub fn scan(text: &str, config: Option<JsValue>) -> Result<JsValue, JsValue> {
         .map(|finding| finding_from_core(&mut index, finding))
         .collect::<Result<_, _>>()?;
 
-    serde_wasm_bindgen::to_value(&findings).map_err(|error| JsValue::from_str(&error.to_string()))
+    serde_wasm_bindgen::to_value(&findings).map_err(|_| serialization_error())
 }
 
 #[wasm_bindgen]
 pub fn transform(text: &str, findings: JsValue, config: JsValue) -> Result<JsValue, JsValue> {
-    let findings: Vec<Finding> = serde_wasm_bindgen::from_value(findings)
-        .map_err(|error| JsValue::from_str(&error.to_string()))?;
+    let findings: Vec<Finding> = serde_wasm_bindgen::from_value(findings).map_err(|_| {
+        js_error(
+            Code::InternalInvalidRequest,
+            "invalid_finding",
+            json!({"reason": "invalid_type", "path": ""}),
+        )
+    })?;
     let findings = findings
         .into_iter()
         .map(datafog_core::Finding::from)
@@ -483,15 +520,14 @@ pub fn restore_structured(data_json: &str, context: JsValue) -> Result<JsValue, 
 }
 
 fn model_error(error: datafog_core::model_scan::ModelError) -> JsValue {
-    JsValue::from_str(
-        &serde_json::json!({
-            "code": error.code,
+    js_error(
+        error.catalog_code(),
+        &error.code,
+        json!({
             "reason": error.reason,
             "path": error.path,
             "findingIndex": error.finding_index,
-            "message": "browser model operation failed",
-        })
-        .to_string(),
+        }),
     )
 }
 
@@ -504,8 +540,7 @@ pub struct BrowserModelContract {
 #[wasm_bindgen]
 impl BrowserModelContract {
     pub fn describe(&self) -> Result<String, JsValue> {
-        serde_json::to_string(&self.contract.describe())
-            .map_err(|_| JsValue::from_str("model descriptor serialization failed"))
+        serde_json::to_string(&self.contract.describe()).map_err(|_| serialization_error())
     }
 
     #[wasm_bindgen(constructor)]
@@ -518,7 +553,7 @@ impl BrowserModelContract {
 
     pub fn labels(&self) -> Result<JsValue, JsValue> {
         serde_wasm_bindgen::to_value(&self.contract.native_labels())
-            .map_err(|error| JsValue::from_str(&error.to_string()))
+            .map_err(|_| serialization_error())
     }
 
     pub fn needs_model(&self, text: &str, config: JsValue) -> Result<bool, JsValue> {
@@ -580,7 +615,7 @@ impl BrowserModelContract {
             findings,
             evidence: result.evidence,
         })
-        .map_err(|error| JsValue::from_str(&error.to_string()))
+        .map_err(|_| serialization_error())
     }
 }
 
@@ -599,8 +634,7 @@ impl EmbeddedCnnDetector {
         })
     }
     pub fn describe(&self) -> Result<String, JsValue> {
-        serde_json::to_string(&self.detector.describe())
-            .map_err(|_| JsValue::from_str("CNN descriptor serialization failed"))
+        serde_json::to_string(&self.detector.describe()).map_err(|_| serialization_error())
     }
     pub fn scan(&self, text: &str, config: JsValue, model_only: bool) -> Result<JsValue, JsValue> {
         let result = if model_only {
@@ -643,5 +677,5 @@ fn cnn_result(
         findings,
         evidence: result.evidence,
     })
-    .map_err(|_| JsValue::from_str("CNN result serialization failed"))
+    .map_err(|_| serialization_error())
 }

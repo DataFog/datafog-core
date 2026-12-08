@@ -47,7 +47,7 @@ export async function verifyConversationHost({launch,close,check,password}) {
         if(workspace.counts().operations!==counts.operations || workspace.restoreInConversation("plain",id)!=="plain")throw new Error("graph mutation or scoped lookup mismatch");
         return {profile,contexts,rows:counts.operations,confirmedHandoffs:counts.confirmedHandoffs,pendingPlans:plans.length,openMs,prepareMs,wasmLinearBeforePlans:before,wasmLinearWithPlans:retained,wasmLinearAfterDiscard:wasm.memory.buffer.byteLength,
           note:"Reserved WASM linear memory does not shrink after discard; native cleanup is measured separately. No browser RSS/low-hardware SLA is claimed."};
-      } finally {for(const plan of plans){try{plan.discard();}catch(error){if(error.code!=="inactive_plan")throw error;}}workspace.close();}
+      } finally {for(const plan of plans){try{plan.discard();}catch(error){if(error.detail!=="inactive_plan")throw error;}}workspace.close();}
     },profile);
     check(graph.rows===(profile==="hard"?100000:99742) && graph.confirmedHandoffs===graph.contexts,"many distinct conversation graph import/counts");
     check(graph.pendingPlans===(profile==="hard"?0:32),"real installed plan ownership capacity");graphs.push(graph);await close();

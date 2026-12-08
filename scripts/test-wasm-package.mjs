@@ -1,10 +1,11 @@
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const wasmPackage = path.join(root, "bindings", "wasm");
@@ -190,9 +191,10 @@ void protectedDocument;
 void protectedTogether;
 
 import { Workspace, DataFogError, type WorkspaceFinding, type WorkspaceInput, type WorkspacePreview, type WorkspaceRestoreReport } from "@datafog/wasm";
-const workspaceErrorCodes: readonly import("@datafog/wasm").DataFogErrorCode[] = ["closed_workspace", "inactive_plan", "workspace_conflict", "invalid_finding", "invalid_encoding", "inactive_stream", "review_conflict", "invalid_batch", "invalid_marker", "invalid_snapshot", "invalid_operation_id", "invalid_policy", "resource_limit", "invalid_operation", "operation_reused"];
-function isWorkspacePolicyFailure(error: import("@datafog/wasm").DataFogError): boolean { return error.code === "invalid_policy"; }
-void workspaceErrorCodes; void isWorkspacePolicyFailure;
+const workspaceErrorCodes: readonly import("@datafog/wasm").DataFogErrorCode[] = ["vault.closed", "vault.changed_elsewhere", "vault.full", "vault.unreadable", "scan.input_too_large", "review.overlapping_findings", "internal.invalid_request", "internal.unexpected"];
+const workspaceErrorActions: readonly import("@datafog/wasm").DataFogErrorAction[] = ["reload", "retry", "edit_text", "report_issue", "none"];
+function isWorkspacePolicyFailure(error: import("@datafog/wasm").DataFogError): boolean { return error.detail === "invalid_policy"; }
+void workspaceErrorCodes; void workspaceErrorActions; void isWorkspacePolicyFailure;
 const missingInputIndex: import("@datafog/wasm").DataFogError["inputIndex"] = null;
 const missingFindingIndex: import("@datafog/wasm").DataFogError["findingIndex"] = null;
 void missingInputIndex; void missingFindingIndex;
@@ -297,6 +299,18 @@ let tarball;
 let server;
 let browser;
 
+
+// The package ships its own copy of Core's error catalog.
+assert.equal(
+  readFileSync(path.join(wasmPackage, "errors.json"), "utf8"),
+  readFileSync(path.join(root, "crates", "core", "errors.json"), "utf8"),
+  "wasm errors.json must match crates/core/errors.json",
+);
+assert.deepEqual(
+  (await import(pathToFileURL(path.join(wasmPackage, "errors.js")).href)).default,
+  JSON.parse(readFileSync(path.join(root, "crates", "core", "errors.json"), "utf8")),
+  "wasm errors.js must match crates/core/errors.json",
+);
 try {
   run("npm", ["run", "build"], wasmPackage);
 
@@ -494,7 +508,7 @@ try {
       for (const strategy of [{strategy:"pseudonymize",key_ref:"german"},{strategy:"tokenize",token_ref:"german"}]) {
         let rejected = false;
         try { scanAndTransform(row.text,{scan:row.config,transform:{default:strategy,entities:[...new Set(row.entities.map(e => e.label))]}}); }
-        catch (error) { rejected = error.code === "unsupported_strategy"; }
+        catch (error) { rejected = error.detail === "unsupported_strategy"; }
         if (!rejected) throw new Error("Provider strategy accepted in WASM: " + row.id + " " + strategy.strategy);
       }
     }
@@ -575,7 +589,7 @@ const cycle = {}; cycle.self = cycle;
 for (const input of [null, "secret-value", {n:NaN}, {n:Infinity}, {n:2 ** 53}, {n:1n}, {n:undefined}, {n:new Date()}, {n:new Map()}, {n:[,]}, cycle]) {
   let failed = false;
   try { scanStructured(input); } catch (error) {
-    failed = error instanceof DataFogError && error.code === "invalid_configuration" && error.path === "/data" && !error.message.includes("secret-value");
+    failed = error instanceof DataFogError && error.code === "scan.invalid_settings" && error.detail === "invalid_configuration" && error.action === "change_settings" && error.message === "The scan settings aren't valid." && error.path === "/data";
   }
   if (!failed) throw new Error("invalid structured input accepted");
 }
@@ -620,11 +634,11 @@ for (const strategy of [{strategy:"redact"}, {strategy:"remove"}, {strategy:"mas
 
 for (const strategy of [{strategy:"pseudonymize",key_ref:"names"},{strategy:"tokenize",token_ref:"names"}]) {
   let rejected=false;
-  try { scanAndTransformStructured({first_name:"May"},{transform:{default:strategy}}); } catch(e) { rejected=e.code === "unsupported_strategy"; }
+  try { scanAndTransformStructured({first_name:"May"},{transform:{default:strategy}}); } catch(e) { rejected=e.detail === "unsupported_strategy"; }
   if (!rejected) throw new Error("structured provider operation accepted in WASM");
 }
 let restoreRejected = false;
-try { restoreStructured({}, {scope:"test"}); } catch(e) { restoreRejected=e.code === "unsupported_strategy"; }
+try { restoreStructured({}, {scope:"test"}); } catch(e) { restoreRejected=e.detail === "unsupported_strategy"; }
 if (!restoreRejected) throw new Error("structured restore accepted in WASM");
 
     const overlapText = "👋 José: 123-45-6789";
@@ -657,7 +671,7 @@ if (!restoreRejected) throw new Error("structured restore accepted in WASM");
     for (const entities of [[], ["EMAIL", "EMAIL"], ["PERSON"], ["email"], [1], "EMAIL"]) {
       let rejected = false;
       try { scan(selectionText, {entities}); } catch (error) {
-        rejected = error.code === "invalid_configuration" && error.path.startsWith("/entities");
+        rejected = error.detail === "invalid_configuration" && error.path.startsWith("/entities");
       }
       if (!rejected) throw new Error("invalid entity selection accepted");
     }
@@ -815,7 +829,7 @@ if (!restoreRejected) throw new Error("structured restore accepted in WASM");
     } catch (error) {
       if (
         !(error instanceof DataFogError) ||
-        error.code !== "invalid_finding" ||
+        error.detail !== "invalid_finding" ||
         error.reason !== "invalid_confidence" ||
         error.path !== "/findings/0/confidence" ||
         error.findingIndex !== 0
@@ -861,7 +875,7 @@ if (!restoreRejected) throw new Error("structured restore accepted in WASM");
     } catch (error) {
       if (
         !(error instanceof DataFogError) ||
-        error.code !== "unsupported_strategy" ||
+        error.detail !== "unsupported_strategy" ||
         error.path !== "/transform/default/key_ref"
       ) {
         throw error;
@@ -876,7 +890,7 @@ if (!restoreRejected) throw new Error("structured restore accepted in WASM");
       });
       throw new Error("browser tokenization should be unsupported");
     } catch (error) {
-      if (!(error instanceof DataFogError) || error.code !== "unsupported_strategy") {
+      if (!(error instanceof DataFogError) || error.detail !== "unsupported_strategy") {
         throw error;
       }
     }
@@ -884,7 +898,7 @@ if (!restoreRejected) throw new Error("structured restore accepted in WASM");
       restore("ordinary text", { scope: "tenant" });
       throw new Error("browser restoration should be unsupported");
     } catch (error) {
-      if (!(error instanceof DataFogError) || error.code !== "unsupported_strategy") {
+      if (!(error instanceof DataFogError) || error.detail !== "unsupported_strategy") {
         throw error;
       }
     }
@@ -892,7 +906,7 @@ if (!restoreRejected) throw new Error("structured restore accepted in WASM");
       restore("DFTOKENv1(8):YQ.Yg.Yw", { scope: "tenant" });
       throw new Error("browser token restoration should be unsupported");
     } catch (error) {
-      if (!(error instanceof DataFogError) || error.code !== "unsupported_strategy") {
+      if (!(error instanceof DataFogError) || error.detail !== "unsupported_strategy") {
         throw error;
       }
     }
@@ -906,7 +920,7 @@ if (!restoreRejected) throw new Error("structured restore accepted in WASM");
     } catch (error) {
       if (
         !(error instanceof DataFogError) ||
-        error.code !== "invalid_configuration" ||
+        error.detail !== "invalid_configuration" ||
         error.reason !== "unknown_field" ||
         error.path !== "/overides"
       ) {
@@ -929,7 +943,7 @@ if (!restoreRejected) throw new Error("structured restore accepted in WASM");
     let coreFailure;
     try { workspaceApi.Workspace.openBundle(new Uint8Array()); }
     catch (error) { coreFailure = error; }
-    if (!(coreFailure instanceof workspaceApi.DataFogError) || coreFailure.code !== "invalid_snapshot" || coreFailure.inputIndex !== null || coreFailure.findingIndex !== null)
+    if (!(coreFailure instanceof workspaceApi.DataFogError) || coreFailure.detail !== "invalid_snapshot" || coreFailure.inputIndex !== null || coreFailure.findingIndex !== null)
       throw new Error("Absent Core workspace indices retain explicit null in the installed error");
 
     const {verifyWorkspacePolicy} = await import("/workspace-policy-conformance.mjs");
@@ -952,7 +966,7 @@ if (!restoreRejected) throw new Error("structured restore accepted in WASM");
       ]) {
         let code;
         try { native.prepare_policy_changes(JSON.stringify(edits), new Uint8Array(16).fill(3)); }
-        catch (error) { code = JSON.parse(String(error)).code; }
+        catch (error) { code = JSON.parse(String(error)).detail; }
         if (code !== "invalid_policy") throw new Error("Raw policy input requires an explicit action");
       }
       if (JSON.stringify(native.export_bundle()) !== JSON.stringify(before)) throw new Error("Malformed policy input changed workspace");

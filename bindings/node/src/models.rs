@@ -56,15 +56,15 @@ where
 }
 
 fn error(error: core::ModelError) -> Error {
-    let mut value = serde_json::to_value(&error)
-        .unwrap_or_else(|_| serde_json::json!({"code":"internal_error"}));
-    if let Some(object) = value.as_object_mut() {
-        if let Some(index) = object.remove("finding_index") {
-            object.insert("findingIndex".into(), index);
-        }
-    }
-    value["message"] = error.to_string().into();
-    Error::new(Status::GenericFailure, value.to_string())
+    js_error(
+        error.catalog_code(),
+        &error.code,
+        serde_json::json!({
+            "reason": error.reason,
+            "path": error.path,
+            "findingIndex": error.finding_index,
+        }),
+    )
 }
 #[napi(object)]
 pub struct ModelScanResult {
@@ -85,12 +85,7 @@ fn result(text: &str, value: core::ModelScanResult) -> napi::Result<ModelScanRes
         contract_version: value.contract_version,
         model: value.model,
         findings,
-        evidence: serde_json::to_value(value.evidence).map_err(|_| {
-            Error::new(
-                Status::GenericFailure,
-                "model evidence serialization failed",
-            )
-        })?,
+        evidence: serde_json::to_value(value.evidence).map_err(|_| serialization_error())?,
     })
 }
 
@@ -157,9 +152,10 @@ impl Task for ScanTask {
                     .scan_model_request(request, &self.text, &self.cancellation)
             }
             (None, None) => {
-                return Err(Error::new(
-                    Status::GenericFailure,
-                    "model scan was dispatched without a reserved request",
+                return Err(js_error(
+                    Code::InternalUnexpected,
+                    "internal_error",
+                    serde_json::json!({}),
                 ));
             }
         }
@@ -186,12 +182,7 @@ impl Task for LifecycleTask {
 impl ModelSessionNative {
     #[napi]
     pub fn describe(&self) -> napi::Result<String> {
-        serde_json::to_string(&self.session.describe()).map_err(|_| {
-            Error::new(
-                Status::GenericFailure,
-                "model descriptor serialization failed",
-            )
-        })
+        serde_json::to_string(&self.session.describe()).map_err(|_| serialization_error())
     }
 
     #[napi(ts_return_type = "Promise<ModelScanResult>")]

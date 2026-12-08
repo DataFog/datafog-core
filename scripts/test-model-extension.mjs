@@ -105,8 +105,8 @@ try {
   const concurrency = await page.evaluate(async text => {
     const pending = window.modelProof.scan(text);
     let scan, close;
-    try { await window.modelProof.scan(text); } catch (error) { scan = error.code; }
-    try { await window.modelProof.closeModel(); } catch (error) { close = error.code; }
+    try { await window.modelProof.scan(text); } catch (error) { scan = error.detail; }
+    try { await window.modelProof.closeModel(); } catch (error) { close = error.detail; }
     await pending; return {scan, close};
   }, text);
   assert.deepEqual(concurrency, {scan: "model_session_busy", close: "model_session_busy"});
@@ -145,7 +145,7 @@ try {
   assert.deepEqual(await call("descriptor"), descriptor);
   const closed = await page.evaluate(async text => {
     try { await window.modelProof.scan(text); return "unexpected_success"; }
-    catch (error) { return error.code; }
+    catch (error) { return error.detail; }
   }, text);
   assert.equal(closed, "model_session_closed");
   report.warmLoad = await call("openModel");
@@ -202,7 +202,7 @@ try {
         for (let iteration = 0; iteration < 3; iteration++) {
           const start = performance.now(); count = undefined; error = undefined;
           try { count = workspace.recall(item.text).findings.length; }
-          catch (failure) { error = failure.code; }
+          catch (failure) { error = failure.detail; }
           times.push(performance.now() - start);
           if (error !== item.error || count !== item.expected) throw new Error(`unexpected recall result: ${item.name}`);
         }
@@ -221,10 +221,10 @@ try {
     await launch(variant);
     const error = await page.evaluate(async variant => {
       try { await window.modelProof.openModel(variant); return {code: "unexpected_success"}; }
-      catch (error) { return {code: error.code, message: error.message}; }
+      catch (error) { return {detail: error.detail, message: error.message}; }
     }, variant);
-    assert.equal(error.code, "model_load_failed");
-    assert.equal(error.message, "browser model operation failed");
+    assert.equal(error.detail, "model_load_failed");
+    assert.equal(error.message, "The name and address model is unavailable right now.");
     passed(`${variant} returns sanitized load failure under extension CSP`);
   }
   assert.deepEqual(report.observations.externalRequests, []);

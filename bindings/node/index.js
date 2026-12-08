@@ -1,3 +1,4 @@
+import catalog from "./errors.js";
 import { Buffer } from "node:buffer";
 import {
   NativeWorkspace,
@@ -70,11 +71,21 @@ export class ModelSession {
   async close() { try { await this.#native.close(); } catch (error) { throw normalizeError(error, "internal_error"); } }
 }
 
+/** Catalog code that lists `detail`; details listed under several codes need an explicit code. */
+function catalogCode(detail) {
+  const codes = Object.keys(catalog.errors).filter((code) => catalog.errors[code].details.includes(detail));
+  return codes.length === 1 ? codes[0] : "internal.unexpected";
+}
+
 export class DataFogError extends Error {
-  constructor({ code, reason, message, path, findingIndex, inputIndex, markerIssues, reviewConflicts, delivered, complete }) {
-    super(message);
+  constructor({ code, detail, reason, path, findingIndex, inputIndex, markerIssues, reviewConflicts, delivered, complete }) {
+    code = catalog.errors[code] ? code : catalogCode(detail);
+    const entry = catalog.errors[code];
+    super(entry.message);
     this.name = "DataFogError";
     this.code = code;
+    this.detail = detail;
+    this.action = entry.action;
     this.reason = reason;
     this.path = path;
     this.findingIndex = findingIndex;
@@ -86,7 +97,7 @@ export class DataFogError extends Error {
   }
 }
 
-function normalizeError(error, fallbackCode) {
+function normalizeError(error, fallbackDetail) {
   if (error instanceof DataFogError) return error;
   try {
     const details = JSON.parse(error?.message ?? "");
@@ -97,27 +108,23 @@ function normalizeError(error, fallbackCode) {
     // Native conversion errors use the operation-specific fallback below.
   }
   return new DataFogError({
-    code: fallbackCode,
-    reason: fallbackCode === "invalid_configuration" ? "invalid_type" : undefined,
-    message:
-      fallbackCode === "invalid_configuration"
-        ? "request configuration could not be decoded"
-        : "the native operation failed unexpectedly",
-    path: fallbackCode === "invalid_configuration" ? "" : undefined,
+    detail: fallbackDetail,
+    reason: fallbackDetail === "invalid_configuration" ? "invalid_type" : undefined,
+    path: fallbackDetail === "invalid_configuration" ? "" : undefined,
   });
 }
 
-const providerErrorMessages = {
-  key_not_found: "key provider could not find the requested key",
-  key_access_denied: "key provider denied access to the requested key",
-  key_provider_unavailable: "key provider is temporarily unavailable",
-  key_provider_error: "key provider could not resolve the requested key",
-  token_not_found: "token was not found",
-  token_expired: "token has expired",
-  token_access_denied: "token access was denied",
-  token_provider_unavailable: "token provider is temporarily unavailable",
-  token_provider_error: "token provider could not complete the request",
-};
+const providerErrorDetails = new Set([
+  "key_not_found",
+  "key_access_denied",
+  "key_provider_unavailable",
+  "key_provider_error",
+  "token_not_found",
+  "token_expired",
+  "token_access_denied",
+  "token_provider_unavailable",
+  "token_provider_error",
+]);
 
 function normalizeProviderError(error, path, fallback = "key_provider_error") {
   const candidateCode = error?.code;
@@ -125,22 +132,18 @@ function normalizeProviderError(error, path, fallback = "key_provider_error") {
   const code =
     typeof candidateCode === "string" &&
       candidateCode.startsWith(expectedPrefix) &&
-      candidateCode in providerErrorMessages
+      providerErrorDetails.has(candidateCode)
       ? candidateCode
       : fallback;
-  return new DataFogError({
-    code,
-    message: providerErrorMessages[code],
-    path,
-  });
+  return new DataFogError({ detail: code, path });
 }
 
 function withPathPrefix(error, prefix) {
   const normalized = normalizeError(error, "internal_error");
   return new DataFogError({
     code: normalized.code,
+    detail: normalized.detail,
     reason: normalized.reason,
-    message: normalized.message,
     path: normalized.path ? `${prefix}${normalized.path}` : normalized.path,
     findingIndex: normalized.findingIndex,
   });
@@ -189,8 +192,7 @@ export class PrivacyManager {
     const resolved = [];
     if (selectors.length > 0 && !this.#keyProvider) {
       throw new DataFogError({
-        code: "key_provider_required",
-        message: "pseudonymization requires a runtime key provider",
+        detail: "key_provider_required",
         path: `${pathPrefix}${selectors[0].path}`,
       });
     }
@@ -213,8 +215,7 @@ export class PrivacyManager {
     if (items.length === 0) return [];
     if (!this.#tokenProvider) {
       throw new DataFogError({
-        code: "token_provider_required",
-        message: "tokenization requires a runtime token provider and request scope",
+        detail: "token_provider_required",
       });
     }
     let results;
@@ -319,8 +320,7 @@ export class PrivacyManager {
     }
     if (!this.#tokenProvider) {
       throw new DataFogError({
-        code: "token_provider_required",
-        message: "restoration requires a runtime token provider",
+        detail: "token_provider_required",
       });
     }
     let results;
@@ -406,7 +406,7 @@ function structuredJson(data, omitUndefinedOptions = false) {
     }
     return JSON.stringify(data);
   } catch {
-    throw new DataFogError({code:"invalid_configuration", reason:"invalid_type", path:"/data", message:"data must be a JSON object or array with finite numbers and safe integers"});
+    throw new DataFogError({detail:"invalid_configuration", reason:"invalid_type", path:"/data"});
   }
 }
 
@@ -436,7 +436,7 @@ function structuredResult({dataJson, ...records}) {
 function structuredOptions(value) {
   if (value === undefined) return undefined;
   try { return JSON.parse(structuredJson(value, true)); } catch {
-    throw new DataFogError({code:"invalid_configuration", reason:"invalid_type", path:"", message:"structured request options must be JSON-compatible"});
+    throw new DataFogError({detail:"invalid_configuration", reason:"invalid_type", path:""});
   }
 }
 
@@ -450,16 +450,16 @@ function workspacePlan(change) {
   if (!plan) throw workspaceFailure("inactive_plan");
   return plan;
 }
-function workspaceFailure(code) {
-  return new DataFogError({ code, message: code });
+function workspaceFailure(detail, code) {
+  return new DataFogError({ code, detail });
 }
 function workspaceText(text, limit) {
   if (typeof text !== "string" || !text.isWellFormed()) throw workspaceFailure("invalid_finding");
-  if (text.length > limit || new TextEncoder().encode(text).length > limit) throw workspaceFailure("resource_limit");
+  if (text.length > limit || new TextEncoder().encode(text).length > limit) throw workspaceFailure("resource_limit", "scan.input_too_large");
 }
 function workspaceBytes(bytes, limit, exact = false) {
   if (!(bytes instanceof Uint8Array)) throw workspaceFailure(exact ? "invalid_operation_id" : "invalid_snapshot");
-  if (exact ? bytes.length !== limit : bytes.length > limit) throw workspaceFailure(exact ? "invalid_operation_id" : "resource_limit");
+  if (exact ? bytes.length !== limit : bytes.length > limit) throw exact ? workspaceFailure("invalid_operation_id") : workspaceFailure("resource_limit", "vault.full");
 }
 function workspaceCall(state, method, ...args) {
   if (state.closed) throw workspaceFailure("closed_workspace");
@@ -489,12 +489,12 @@ function workspaceFindingsJson(findings) {
   }
   function string(value) {
     if (typeof value !== "string" || !value.isWellFormed()) throw workspaceFailure("invalid_finding");
-    if (value.length > maximum) throw workspaceFailure("resource_limit");
+    if (value.length > maximum) throw workspaceFailure("resource_limit", "scan.input_too_large");
     budget += 2;
     for (const character of value) {
       const point = character.codePointAt(0);
       budget += point < 32 ? 6 : point === 34 || point === 92 ? 2 : point < 128 ? 1 : point < 2048 ? 2 : point < 65536 ? 3 : 4;
-      if (budget > maximum) throw workspaceFailure("resource_limit");
+      if (budget > maximum) throw workspaceFailure("resource_limit", "scan.input_too_large");
     }
   }
   for (let i = 0; i < findings.length; i++) {
@@ -509,7 +509,7 @@ function workspaceFindingsJson(findings) {
     if (f.source !== undefined) string(f.source);
     if (f.needsReview !== undefined && typeof f.needsReview !== "boolean") throw workspaceFailure("invalid_finding");
     if (!Number.isSafeInteger(range.start) || !Number.isSafeInteger(range.end) || (f.confidence !== undefined && f.confidence !== null && (typeof f.confidence !== "number" || !Number.isFinite(f.confidence)))) throw workspaceFailure("invalid_finding");
-    if (budget > maximum) throw workspaceFailure("resource_limit");
+    if (budget > maximum) throw workspaceFailure("resource_limit", "scan.input_too_large");
   }
   try { return structuredJson(findings, true); }
   catch { throw workspaceFailure("invalid_finding"); }
@@ -526,13 +526,13 @@ function workspacePolicyJson(edits) {
   }
   function string(value) {
     if (typeof value !== "string" || !value.isWellFormed()) throw workspaceFailure("invalid_policy");
-    if (value.length > 1024 * 1024) throw workspaceFailure("resource_limit");
+    if (value.length > 1024 * 1024) throw workspaceFailure("resource_limit", "scan.input_too_large");
     budget += new TextEncoder().encode(value).length * 6 + 128;
-    if (budget > maximum) throw workspaceFailure("resource_limit");
+    if (budget > maximum) throw workspaceFailure("resource_limit", "scan.input_too_large");
   }
   const request = object(edits,["rules","choices"]);
   if (!Array.isArray(request.rules) || !Array.isArray(request.choices)) throw workspaceFailure("invalid_policy");
-  if (request.rules.length + request.choices.length > 10000) throw workspaceFailure("resource_limit");
+  if (request.rules.length + request.choices.length > 10000) throw workspaceFailure("resource_limit", "scan.input_too_large");
   for (const [name,fields] of [["rules",["entityType","rule"]],["choices",["entityType","value","disposition"]]]) {
     const values=request[name];
     if (Reflect.ownKeys(values).length !== values.length+1) throw workspaceFailure("invalid_policy");
@@ -558,14 +558,14 @@ function workspaceReviewJson(input) {
   }
   function array(value) {
     if (!Array.isArray(value)) throw workspaceFailure("invalid_finding");
-    if (value.length>10000) throw workspaceFailure("resource_limit");
+    if (value.length>10000) throw workspaceFailure("resource_limit", "scan.input_too_large");
     if (Reflect.ownKeys(value).length !== value.length+1) throw workspaceFailure("invalid_finding");
     return value;
   }
   const fields=object(input,["text","scannerFindings","userSelections","corrections"],["text","scannerFindings","userSelections"]);
   workspaceText(fields.text,1024*1024);
   const scanner=array(fields.scannerFindings), user=array(fields.userSelections), corrections=array(fields.corrections === undefined ? [] : fields.corrections);
-  if (scanner.length+user.length+corrections.length>10000) throw workspaceFailure("resource_limit");
+  if (scanner.length+user.length+corrections.length>10000) throw workspaceFailure("resource_limit", "scan.input_too_large");
   const scannerJson=workspaceFindingsJson(scanner), userJson=workspaceFindingsJson(user);
   let budget=new TextEncoder().encode(scannerJson).length+new TextEncoder().encode(userJson).length+new TextEncoder().encode(JSON.stringify(fields.text)).length+128;
   const corrected=[];
@@ -577,10 +577,10 @@ function workspaceReviewJson(input) {
     const replacement=workspaceFindingsJson([correction.replacement]).slice(1,-1);
     const part=`{"candidateKey":${JSON.stringify(correction.candidateKey)},"replacement":${replacement}}`;
     budget+=new TextEncoder().encode(part).length+2;
-    if(budget>16*1024*1024) throw workspaceFailure("resource_limit");
+    if(budget>16*1024*1024) throw workspaceFailure("resource_limit", "scan.input_too_large");
     corrected.push(part);
   }
-  if(budget>16*1024*1024) throw workspaceFailure("resource_limit");
+  if(budget>16*1024*1024) throw workspaceFailure("resource_limit", "scan.input_too_large");
   return `{"text":${JSON.stringify(fields.text)},"scannerFindings":${scannerJson},"userSelections":${userJson},"corrections":[${corrected.join(",")}]}`;
 }
 
@@ -701,7 +701,7 @@ export class Workspace {
   exportBundle() { return workspaceCall(this.#state, "export_bundle"); }
   operations() { return JSON.parse(workspaceCall(this.#state, "operations")); }
   operationsPage(offset, limit) {
-    if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100000) throw workspaceFailure("resource_limit");
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100000) throw workspaceFailure("resource_limit", "internal.invalid_request");
     return JSON.parse(workspaceCall(this.#state, "operations_page", offset, limit));
   }
   counts() { return JSON.parse(workspaceCall(this.#state, "counts")); }
@@ -710,7 +710,7 @@ export class Workspace {
   prepareForget(codes, operationId) {
     workspaceBytes(operationId, 16, true);
     if (!Array.isArray(codes)) throw workspaceFailure("invalid_marker");
-    if (codes.length > 20000) throw workspaceFailure("resource_limit");
+    if (codes.length > 20000) throw workspaceFailure("resource_limit", "scan.input_too_large");
     const values = [];
     for (let index = 0; index < codes.length; index++) {
       const item = Object.getOwnPropertyDescriptor(codes, String(index));
@@ -734,7 +734,7 @@ export class Workspace {
   prepareReview(inputs, operationId) {
     workspaceBytes(operationId,16,true);
     if(!Array.isArray(inputs) || inputs.length===0) throw workspaceFailure("invalid_batch");
-    if(inputs.length>32) throw workspaceFailure("resource_limit");
+    if(inputs.length>32) throw workspaceFailure("resource_limit", "scan.input_too_large");
     if(Reflect.ownKeys(inputs).length!==inputs.length+1) throw workspaceFailure("invalid_batch");
     const parts=[];let budget=2;
     for(let inputIndex=0;inputIndex<inputs.length;inputIndex++) {
@@ -742,7 +742,7 @@ export class Workspace {
         const item=Object.getOwnPropertyDescriptor(inputs,String(inputIndex));
         if(!item?.enumerable || !("value" in item)) throw workspaceFailure("invalid_batch");
         const part=workspaceReviewJson(item.value);budget+=new TextEncoder().encode(part).length+1;
-        if(budget>16*1024*1024) throw workspaceFailure("resource_limit");
+        if(budget>16*1024*1024) throw workspaceFailure("resource_limit", "scan.input_too_large");
         parts.push(part);
       } catch(error) { const failure=error instanceof DataFogError?error:workspaceFailure("invalid_finding");failure.inputIndex=inputIndex;throw failure; }
     }
@@ -751,7 +751,7 @@ export class Workspace {
   prepareConversationSend(inputs, operation) {
     const context=workspaceOperation(operation);
     if(!Array.isArray(inputs) || inputs.length===0 || Reflect.ownKeys(inputs).length!==inputs.length+1) throw workspaceFailure("invalid_batch");
-    if(inputs.length>32) throw workspaceFailure("resource_limit");
+    if(inputs.length>32) throw workspaceFailure("resource_limit", "scan.input_too_large");
     const parts=[];let budget=2;
     for(let index=0;index<inputs.length;index++) {
       try {
@@ -760,7 +760,7 @@ export class Workspace {
         const row=conversationRecord(item.value,["input","conversation"]);
         const part=`{"input":${workspaceReviewJson(row.input)},"conversation":${JSON.stringify(conversationInput(row.conversation))}}`;
         budget+=new TextEncoder().encode(part).length+1;
-        if(budget>16*1024*1024) throw workspaceFailure("resource_limit");parts.push(part);
+        if(budget>16*1024*1024) throw workspaceFailure("resource_limit", "scan.input_too_large");parts.push(part);
       } catch(error) {const failure=error instanceof DataFogError?error:workspaceFailure("invalid_conversation");failure.inputIndex=index;throw failure;}
     }
     return new PreparedWorkspaceChange(this.#state,workspaceCall(this.#state,"prepare_conversation_send",`[${parts.join(",")}]`,context.json));
@@ -812,7 +812,7 @@ export class Workspace {
   prepare(text, findings, operationId) {
     workspaceText(text, 1024 * 1024); workspaceBytes(operationId, 16, true);
     if (!Array.isArray(findings)) throw workspaceFailure("invalid_finding");
-    if (findings.length > 10000) throw workspaceFailure("resource_limit");
+    if (findings.length > 10000) throw workspaceFailure("resource_limit", "scan.input_too_large");
     let json;
     try { json = workspaceFindingsJson(findings); }
     catch (error) { if (error instanceof DataFogError) throw error; throw workspaceFailure("invalid_finding"); }
@@ -827,7 +827,7 @@ export class Workspace {
   #prepareBatch(inputs, operationId, context) {
     workspaceBytes(operationId, 16, true);
     if (!Array.isArray(inputs) || inputs.length === 0) throw workspaceFailure("invalid_batch");
-    if (inputs.length > 32) throw workspaceFailure("resource_limit");
+    if (inputs.length > 32) throw workspaceFailure("resource_limit", "scan.input_too_large");
     if (Reflect.ownKeys(inputs).length !== inputs.length + 1) throw workspaceFailure("invalid_batch");
     const parts = [];
     let sourceBytes = 0, findingCount = 0, transportBytes = 2;
@@ -844,11 +844,11 @@ export class Workspace {
         if (!Array.isArray(findings)) throw workspaceFailure("invalid_finding");
         sourceBytes += new TextEncoder().encode(text).length;
         findingCount += findings.length;
-        if (sourceBytes > 1024 * 1024 || findingCount > 10000) throw workspaceFailure("resource_limit");
+        if (sourceBytes > 1024 * 1024 || findingCount > 10000) throw workspaceFailure("resource_limit", "scan.input_too_large");
         const findingsJson = workspaceFindingsJson(findings);
         const textJson = JSON.stringify(text);
         transportBytes += 32 + new TextEncoder().encode(textJson).length + new TextEncoder().encode(findingsJson).length;
-        if (transportBytes > 16 * 1024 * 1024) throw workspaceFailure("resource_limit");
+        if (transportBytes > 16 * 1024 * 1024) throw workspaceFailure("resource_limit", "scan.input_too_large");
         parts.push(`{"text":${textJson},"findings":${findingsJson}}`);
       } catch (error) {
         const failure = error instanceof DataFogError ? error : workspaceFailure("invalid_finding");

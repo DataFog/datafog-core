@@ -10,6 +10,8 @@ import {fork} from "node:child_process";
 import {DatabaseSync} from "node:sqlite";
 import {Workspace} from "@datafog/node";
 import {EncryptedWorkspaceStore,HostFailure,runPreparedRequest,restoreStoredResponse,restoreStoredResponseProgressively} from "./node-workspace-host.mjs";
+// DataFogError reports its specific failure as `detail`; HostFailure uses `code`.
+const failureCode=error=>error?.detail??error?.code;
 
 export async function verifyNodeWorkspaceHost() {
   const directory=await mkdtemp(path.join(tmpdir(),"datafog-node-host-"));
@@ -30,7 +32,7 @@ export async function verifyNodeWorkspaceHost() {
   };
   const head=owner=>{const saved=store.load(owner);try{return saved.head;}finally{saved.bundle.fill(0);}};
   const open=owner=>{const saved=store.load(owner);try{return Workspace.openBundle(saved.bundle);}finally{saved.bundle.fill(0);}};
-  const rejected=(action,code)=>assert.rejects(action,error=>error.code===code && error.message===code);
+  const rejected=(action,code)=>assert.rejects(action,error=>failureCode(error)===code);
   const released=[];
   const run=(owner,requestId,value,operationId,options={})=>runPreparedRequest({store,scope:owner,requestId,input:input(value),operationId:id(operationId),approve:async()=>true,release:async result=>released.push({owner,...result}),...options});
   const workers=[];
@@ -48,7 +50,7 @@ export async function verifyNodeWorkspaceHost() {
     assert.equal(winners.length,1,JSON.stringify(outcomes));assert.equal(losers.length,1,JSON.stringify(outcomes));
     assert(winners[0].activated && winners[0].released);
     assert(!losers[0].activated && !losers[0].released);
-    assert(["workspace_conflict","storage_busy"].includes(losers[0].code),JSON.stringify(outcomes));
+    assert(["workspace_conflict","storage_busy"].includes(failureCode(losers[0])),JSON.stringify(outcomes));
     assert.deepEqual(losers[0].head,initial);
     const winner=open(scope);
     try {assert.equal(winner.restore(winners[0].text),value);}finally{winner.close();}
@@ -69,7 +71,7 @@ export async function verifyNodeWorkspaceHost() {
     const noOpBusy=new DatabaseSync(database,{timeout:250});noOpBusy.exec("BEGIN IMMEDIATE");
     try {
       const blocked=await saveNoOp(noOpWorkers[2]);
-      assert.equal(blocked.code,"storage_busy",JSON.stringify(blocked));
+      assert.equal(failureCode(blocked),"storage_busy",JSON.stringify(blocked));
       assert(!blocked.saved && !blocked.activated && !blocked.released,JSON.stringify(blocked));
       assert.deepEqual(blocked.head,noOpHead);
     } finally {noOpBusy.exec("ROLLBACK");noOpBusy.close();}
@@ -85,7 +87,7 @@ export async function verifyNodeWorkspaceHost() {
     const local=open(sameRevisionScope),plan=local.prepareReview([input("Synthetic Revision Name")],id(33));
     const heads=plan.heads(),candidate=plan.exportCandidateBundle();
     try {
-      assert.throws(()=>store.saveIfHeadMatches(sameRevisionScope,{...heads.expectedHead,commitId:[...id(99)]},heads.candidateHead,candidate),error=>error.code==="workspace_conflict");
+      assert.throws(()=>store.saveIfHeadMatches(sameRevisionScope,{...heads.expectedHead,commitId:[...id(99)]},heads.candidateHead,candidate),error=>failureCode(error)==="workspace_conflict");
       assert.deepEqual(local.head(),heads.expectedHead);
     } finally {candidate.fill(0);local.close();}
 
@@ -194,12 +196,12 @@ export async function verifyNodeWorkspaceHost() {
       } finally {workspace.close();}
     }
     const alphaResult=released.find(result=>result.requestId==="request_alpha");
-    assert.throws(()=>restoreStoredResponse({store,scope:secondScope,requestId:"request_alpha",text:alphaResult.text}),error=>error.code==="invalid_marker");
+    assert.throws(()=>restoreStoredResponse({store,scope:secondScope,requestId:"request_alpha",text:alphaResult.text}),error=>failureCode(error)==="invalid_marker");
     await rejected(()=>run({tenantId:"unknown_tenant",workspaceId:"anything"},"denied_request","Synthetic History Name",113),"workspace_unavailable");
     authorized.set(scopeKey({...scope,workspaceId:"missing_history_only"}),key);
     await rejected(()=>run({...scope,workspaceId:"missing_history_only"},"history_only","Synthetic History Name",114),"workspace_unavailable");
 
-    assert.throws(()=>restoreStoredResponse({store,scope:{...scope,workspaceId:"missing_history_only"},requestId:"history_response",text:alphaResult.text}),error=>error.code==="workspace_unavailable");
+    assert.throws(()=>restoreStoredResponse({store,scope:{...scope,workspaceId:"missing_history_only"},requestId:"history_response",text:alphaResult.text}),error=>failureCode(error)==="workspace_unavailable");
 
     // Opt-in progressive response delivery uses authorized durable mappings and a full head.
     const streamText=`👋 ${alphaResult.text}!`,streamBytes=new TextEncoder().encode(streamText),delivered=[];
@@ -213,51 +215,51 @@ export async function verifyNodeWorkspaceHost() {
     await rejected(()=>streamRequest({expectedHead:staleHead}),"workspace_conflict");assert.equal(delivered.length,deliveredBefore);
     const partial=[];
     await assert.rejects(()=>streamRequest({chunks:[new TextEncoder().encode("safe "),new TextEncoder().encode("[[PERSON_AAAAAA]]")],deliver:async chunk=>partial.push(chunk)}),error=>{
-      assert.equal(error.code,"invalid_marker");assert.equal(error.complete,false);assert.equal(error.delivered.bytes,5);assert.equal(error.markerIssues[0].kind,"unknown");assert(!("text" in error));return true;
+      assert.equal(failureCode(error),"invalid_marker");assert.equal(error.complete,false);assert.equal(error.delivered.bytes,5);assert.equal(error.markerIssues[0].kind,"unknown");assert(!("text" in error));return true;
     });
     assert.deepEqual(partial.map(chunk=>chunk.text),["safe "]);assert(partial.every(chunk=>!chunk.complete));
     const badEncoding=[];
-    await assert.rejects(()=>streamRequest({chunks:[new TextEncoder().encode("safe "),new Uint8Array([0xff])],deliver:async chunk=>badEncoding.push(chunk)}),error=>error.code==="invalid_encoding" && error.complete===false && error.delivered.bytes===5);
+    await assert.rejects(()=>streamRequest({chunks:[new TextEncoder().encode("safe "),new Uint8Array([0xff])],deliver:async chunk=>badEncoding.push(chunk)}),error=>failureCode(error)==="invalid_encoding" && error.complete===false && error.delivered.bytes===5);
     assert.deepEqual(badEncoding.map(chunk=>chunk.text),["safe "]);
     const cancelledStream=new AbortController(),cancelledChunks=[];
-    await assert.rejects(()=>streamRequest({signal:cancelledStream.signal,chunks:[new TextEncoder().encode("safe "),streamBytes],deliver:async chunk=>{cancelledChunks.push(chunk);cancelledStream.abort();}}),error=>error.code==="cancelled" && error.complete===false && error.delivered.bytes===5);
+    await assert.rejects(()=>streamRequest({signal:cancelledStream.signal,chunks:[new TextEncoder().encode("safe "),streamBytes],deliver:async chunk=>{cancelledChunks.push(chunk);cancelledStream.abort();}}),error=>failureCode(error)==="cancelled" && error.complete===false && error.delivered.bytes===5);
     assert.deepEqual(cancelledChunks.map(chunk=>chunk.text),["safe "]);
     const pausedStream=new AbortController();let streamEntered,streamResume;
     const enteringStream=new Promise(resolve=>streamEntered=resolve),resumeStream=new Promise(resolve=>streamResume=resolve);
     const pausedChunks=[];
     const pendingStream=streamRequest({signal:pausedStream.signal,deliver:async chunk=>{streamEntered();await resumeStream;if(chunk.signal.aborted)throw new HostFailure("cancelled");pausedChunks.push(chunk);}});
     await enteringStream;pausedStream.abort();streamResume();
-    await assert.rejects(()=>pendingStream,error=>error.code==="cancelled" && error.complete===false);assert.equal(pausedChunks.length,0);
-    await assert.rejects(()=>streamRequest({deliver:async()=>{throw new Error("Synthetic private transport detail");}}),error=>error.code==="stream_delivery_failed" && error.complete===false && !error.message.includes("Synthetic"));
+    await assert.rejects(()=>pendingStream,error=>failureCode(error)==="cancelled" && error.complete===false);assert.equal(pausedChunks.length,0);
+    await assert.rejects(()=>streamRequest({deliver:async()=>{throw new Error("Synthetic private transport detail");}}),error=>failureCode(error)==="stream_delivery_failed" && error.complete===false && !error.message.includes("Synthetic"));
     async function* brokenSource(){yield new TextEncoder().encode("safe ");throw Object.assign(new Error("Synthetic private provider detail"),{complete:false,delivered:{private:"Synthetic"}});}
-    await assert.rejects(()=>streamRequest({chunks:brokenSource()}),error=>error.code==="stream_input_failed" && error.complete===false && error.delivered.bytes===5 && !JSON.stringify(error).includes("Synthetic"));
+    await assert.rejects(()=>streamRequest({chunks:brokenSource()}),error=>failureCode(error)==="stream_input_failed" && error.complete===false && error.delivered.bytes===5 && !JSON.stringify(error).includes("Synthetic"));
     // Callback-visible objects cannot contaminate authoritative progress/error metadata.
     const mutateCounts=async chunk=>{chunk.delivered.bytes=999;chunk.delivered.private="Synthetic private callback detail";};
     const untouchedComplete=await streamRequest({deliver:mutateCounts});
     assert.deepEqual(untouchedComplete.delivered,complete.delivered);
     await assert.rejects(()=>streamRequest({chunks:brokenSource(),deliver:mutateCounts}),error=>{
-      assert.equal(error.code,"stream_input_failed");assert.deepEqual(error.delivered,{bytes:5,codepoints:5,utf16:5,restoredMarkers:0});assert(!JSON.stringify(error).includes("Synthetic"));return true;
+      assert.equal(failureCode(error),"stream_input_failed");assert.deepEqual(error.delivered,{bytes:5,codepoints:5,utf16:5,restoredMarkers:0});assert(!JSON.stringify(error).includes("Synthetic"));return true;
     });
-    await assert.rejects(()=>streamRequest({encoding:"utf32"}),error=>error.code==="invalid_encoding" && error.complete===false && error.delivered.bytes===0);
+    await assert.rejects(()=>streamRequest({encoding:"utf32"}),error=>failureCode(error)==="invalid_encoding" && error.complete===false && error.delivered.bytes===0);
     const sourceSignal=new AbortController();let sourceEntered;
     const enteringSource=new Promise(resolve=>sourceEntered=resolve);
     async function* pausedSource(){yield new TextEncoder().encode("safe ");sourceEntered();await new Promise(resolve=>sourceSignal.signal.addEventListener("abort",resolve,{once:true}));throw new Error("private cancelled provider detail");}
     const pendingSource=streamRequest({signal:sourceSignal.signal,chunks:pausedSource()});await enteringSource;sourceSignal.abort();
-    await assert.rejects(()=>pendingSource,error=>error.code==="cancelled" && error.complete===false && error.delivered.bytes===5);
-    await assert.rejects(()=>streamRequest({scope:{...scope,workspaceId:"missing_history_only"}}),error=>error.code==="workspace_unavailable" && error.complete===false);
+    await assert.rejects(()=>pendingSource,error=>failureCode(error)==="cancelled" && error.complete===false && error.delivered.bytes===5);
+    await assert.rejects(()=>streamRequest({scope:{...scope,workspaceId:"missing_history_only"}}),error=>failureCode(error)==="workspace_unavailable" && error.complete===false);
 
     // Authenticated metadata changes cannot redirect an encrypted mapping row.
     const raw=new DatabaseSync(database),row=raw.prepare("SELECT * FROM workspaces WHERE tenant=? AND workspace=?").get(scope.tenantId,scope.workspaceId);
     raw.prepare("UPDATE workspaces SET revision=? WHERE tenant=? AND workspace=?").run("999",scope.tenantId,scope.workspaceId);
-    assert.throws(()=>store.load(scope),error=>error.code==="invalid_snapshot");
+    assert.throws(()=>store.load(scope),error=>failureCode(error)==="invalid_snapshot");
     raw.prepare("UPDATE workspaces SET revision=? WHERE tenant=? AND workspace=?").run(row.revision,scope.tenantId,scope.workspaceId);
     const another=raw.prepare("SELECT * FROM workspaces WHERE tenant=? AND workspace=?").get(sameRevisionScope.tenantId,sameRevisionScope.workspaceId);
     const overwrite=record=>raw.prepare("UPDATE workspaces SET revision=?,commit_id=?,namespace=?,nonce=?,ciphertext=?,tag=? WHERE tenant=? AND workspace=?")
       .run(record.revision,record.commit_id,record.namespace,record.nonce,record.ciphertext,record.tag,scope.tenantId,scope.workspaceId);
     overwrite(another);
-    assert.throws(()=>store.load(scope),error=>error.code==="invalid_snapshot","same key cannot decrypt a swapped workspace AAD");
+    assert.throws(()=>store.load(scope),error=>failureCode(error)==="invalid_snapshot","same key cannot decrypt a swapped workspace AAD");
     authorized.delete(scopeKey(scope));
-    assert.throws(()=>store.load(scope),error=>error.code==="workspace_unavailable","authorization precedes decrypt even for corrupted ciphertext");
+    assert.throws(()=>store.load(scope),error=>failureCode(error)==="workspace_unavailable","authorization precedes decrypt even for corrupted ciphertext");
     authorized.set(scopeKey(scope),key);overwrite(row);raw.close();
 
     // Track update output before final authenticates, so a failed tag wipes it too.
@@ -272,7 +274,7 @@ export async function verifyNodeWorkspaceHost() {
         return decipher;
       };
       syncBuiltinESMExports();
-      assert.throws(()=>store.load(scope),error=>error.code==="invalid_snapshot");
+      assert.throws(()=>store.load(scope),error=>failureCode(error)==="invalid_snapshot");
       assert(capturedPlaintext.some(value=>value.length>0));
       assert(capturedPlaintext.every(value=>value.every(byte=>byte===0)),"authentication failure must wipe transient decrypted bytes");
     } finally {
@@ -313,8 +315,8 @@ export async function verifyNodeWorkspaceHost() {
         restoreRow();boundedDb.prepare(`UPDATE workspaces SET ${update} WHERE tenant=? AND workspace=?`).run(scope.tenantId,scope.workspaceId);
         const beforeVersion=boundedDb.prepare("PRAGMA data_version").get().data_version;
         materialized.length=0;materializedBlobs.length=0;decryptAttempts=0;
-        assert.throws(()=>store.load(scope),error=>error.code==="invalid_snapshot" && error.message==="invalid_snapshot");
-        assert.throws(()=>store.saveIfHeadMatches(scope,metadataHead,metadataHead,metadataBundle),error=>error.code==="invalid_snapshot" && error.message==="invalid_snapshot");
+        assert.throws(()=>store.load(scope),error=>failureCode(error)==="invalid_snapshot");
+        assert.throws(()=>store.saveIfHeadMatches(scope,metadataHead,metadataHead,metadataBundle),error=>failureCode(error)==="invalid_snapshot");
         assert.equal(decryptAttempts,0,"malformed stored bounds/metadata must reject before decrypt");
         assert(materialized.every(sizes=>sizes.every(size=>size<=64)),"no oversized blob or metadata may enter JS");
         assert.equal(materializedBlobs.length,0,"malformed stored metadata must not materialize ciphertext/nonce/tag");

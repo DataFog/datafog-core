@@ -51,21 +51,21 @@ fn intent(json: &str) -> Result<workspace::SendIntentId, Error> {
     })
 }
 fn json_value<T: serde::Serialize>(value: &T) -> Result<String, Error> {
-    let value = serde_json::to_string(value).map_err(|_| failure(ErrorCode::ResourceLimit))?;
+    let value = serde_json::to_string(value).map_err(|_| failure(ErrorCode::ArithmeticLimit))?;
     if value.len() > workspace::MAX_BUNDLE_BYTES {
-        return Err(failure(ErrorCode::ResourceLimit));
+        return Err(failure(ErrorCode::CapacityLimit));
     }
     Ok(value)
 }
 impl NativeWorkspace {
     fn stage_conversation(&mut self, plan: PreparedChange) -> Result<u32, Error> {
         if self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let handle = self.next_plan;
         self.plans.insert(handle, plan);
         self.next_plan = next;
@@ -80,13 +80,16 @@ impl NativeWorkspace {
         inputs_json: String,
         operation_json: String,
     ) -> Result<u32, Error> {
-        if inputs_json.len() > workspace::MAX_BUNDLE_BYTES || self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+        if inputs_json.len() > workspace::MAX_BUNDLE_BYTES {
+            return Err(failure(ErrorCode::InputLimit));
+        }
+        if self.plans.len() >= 32 {
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let data: Vec<SendInput> = serde_json::from_str(&inputs_json)
             .map_err(|_| failure(ErrorCode::InvalidConversation))?;
         if data.len() > workspace::MAX_INPUTS {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
         }
         let mut inputs = Vec::with_capacity(data.len());
         for (index, value) in data.into_iter().enumerate() {
@@ -130,7 +133,7 @@ impl NativeWorkspace {
         site_id: String,
     ) -> Result<Buffer, Error> {
         if surface.len().saturating_add(site_id.len()) > workspace::MAX_BUNDLE_BYTES {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
         }
         copied_output_buffer(
             &env,
@@ -158,10 +161,11 @@ impl NativeWorkspace {
         site_id: String,
         operation_json: String,
     ) -> Result<u32, Error> {
-        if self.plans.len() >= 32
-            || surface.len().saturating_add(site_id.len()) > workspace::MAX_BUNDLE_BYTES
-        {
-            return Err(failure(ErrorCode::ResourceLimit));
+        if surface.len().saturating_add(site_id.len()) > workspace::MAX_BUNDLE_BYTES {
+            return Err(failure(ErrorCode::InputLimit));
+        }
+        if self.plans.len() >= 32 {
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let plan = self
             .inner
@@ -183,7 +187,7 @@ impl NativeWorkspace {
         operation_json: String,
     ) -> Result<u32, Error> {
         if self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let plan = self
             .inner

@@ -51,7 +51,7 @@ export class LegacyBackupImport {
       ||wantedNamespace&&!same(namespace,wantedNamespace)||wantedHead&&(saved.revision!==wantedHead.revision||!same(saved.commitId,wantedHead.commitId)))fail('binding_mismatch');
    s.namespace=namespace;s.head=saved;s.exportedAt=opened.exportedAt;s.counts=workspace.counts();s.bundle=opened.bundle;
    return new LegacyBackupImport(construct,s);
-  }catch(error){opened?.bundle.fill(0);await closeState(s);throw error instanceof LegacyImportError?error:new LegacyImportError(error.code??'invalid_backup');}
+  }catch(error){opened?.bundle.fill(0);await closeState(s);throw error instanceof LegacyImportError?error:new LegacyImportError(error.detail??error.code??'invalid_backup');}
   finally{workspace?.close();source.fill(0);}
  }
  preview(){const s=state(this);return {exportedAt:s.exportedAt,namespace:Uint8Array.from(s.namespace),head:structuredClone(s.head),counts:structuredClone(s.counts)};}
@@ -65,7 +65,7 @@ export class LegacyBackupImport {
    if(s.closed||s.controller.signal.aborted){await owner.close();fail('cancelled');}
    s.vault=null;await closeState(s);return owner;
   }catch(error){
-   const uncertain=s.closed||s.controller.signal.aborted||['OutcomeUnknown','outcome_unknown','invalid_save_confirmation'].includes(error?.code);
+   const uncertain=s.closed||s.controller.signal.aborted||['OutcomeUnknown','outcome_unknown','invalid_save_confirmation'].includes(error?.detail??error?.code);
    const cleanupSucceeded=await closeState(s);
    if(uncertain||!cleanupSucceeded||s.cleanupFailed){const failure=new LegacyImportError('import_requires_reopen');failure.requestId=request.slice();failure.requiresReopen=true;if(s.cleanupFailed)failure.cleanupFailed=true;throw failure;}
    throw error;

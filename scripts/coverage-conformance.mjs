@@ -8,7 +8,7 @@ export function verifyCoverageConflicts(api) {
   const first = finding("PERSON",2,6), second = finding("CUSTOM",4,8);
   function rejects(operation, index, code = "review_conflict") {
     try { operation(); } catch (error) {
-      if (error.code !== code || error.findingIndex !== index || String(error.message).includes("abcdef")) throw new Error("unsafe or incorrect coverage error");
+      if (error.detail !== code || error.findingIndex !== index || String(error.message).includes("abcdef")) throw new Error("unsafe or incorrect coverage error");
       return;
     }
     throw new Error("partial coverage returned a successful result");
@@ -48,7 +48,7 @@ export async function verifyCoverageProviderCalls(api) {
       () => manager.transformStructured({z:text},findings.map(finding=>({path:"/z",finding})),{default:strategy},{scope:"synthetic"}),
     ]) {
       let failed = false;
-      try { await operation(); } catch (error) { if(error.code !== "review_conflict") throw error; failed = true; }
+      try { await operation(); } catch (error) { if(error.detail !== "review_conflict") throw error; failed = true; }
       if (!failed) throw new Error("provider-backed conflict returned output");
     }
   }

@@ -1,6 +1,6 @@
 import { DataFogError } from "../index.js";
 
-const error = (code, reason) => new DataFogError({code, reason, path: "/cnn", message: "embedded CNN session is unavailable"});
+const error = (detail, reason) => new DataFogError({detail, reason, path: "/cnn"});
 function boolean(value) { if (typeof value !== "boolean") throw new TypeError("cnnEnabled must be boolean"); }
 function textInput(text) {
   if (typeof text !== "string") throw new TypeError("scan text must be a string");

@@ -5,6 +5,7 @@ mod workspace;
 pub use models::open_model_session;
 pub use workspace::{NativeRestoreStream, NativeWorkspace};
 
+use datafog_core::errors::Code;
 use napi::bindgen_prelude::Buffer;
 use napi::{Env, Error, Status, Unknown};
 use napi_derive::napi;
@@ -221,13 +222,45 @@ pub struct PreparedScanAndTransform {
     pub selectors: Vec<KeySelector>,
 }
 
+/// Error report: the catalog fields plus the given context.
+pub(crate) fn error_report(
+    code: Code,
+    detail: &str,
+    context: serde_json::Value,
+) -> serde_json::Value {
+    let mut report = code.report(detail);
+    if let serde_json::Value::Object(context) = context {
+        report.extend(context);
+    }
+    serde_json::Value::Object(report)
+}
+
+/// Error thrown to JavaScript with a JSON error report as its message.
+pub(crate) fn js_error(code: Code, detail: &str, context: serde_json::Value) -> Error {
+    Error::new(
+        Status::GenericFailure,
+        error_report(code, detail, context).to_string(),
+    )
+}
+
+pub(crate) fn serialization_error() -> Error {
+    js_error(
+        Code::InternalUnexpected,
+        "serialization_failed",
+        serde_json::json!({}),
+    )
+}
+
+fn offset_error() -> Error {
+    js_error(
+        Code::InternalUnexpected,
+        "offset_conversion_failed",
+        serde_json::json!({}),
+    )
+}
+
 fn js_offset(offset: usize) -> napi::Result<u32> {
-    u32::try_from(offset).map_err(|_| {
-        Error::new(
-            Status::GenericFailure,
-            "entity offset exceeds the JavaScript binding limit",
-        )
-    })
+    u32::try_from(offset).map_err(|_| offset_error())
 }
 
 fn js_range(range: datafog_core::TextRange) -> napi::Result<TextRange> {
@@ -243,7 +276,7 @@ fn js_utf16_range(
 ) -> napi::Result<TextRange> {
     index
         .utf16_range(range)
-        .map_err(|error| Error::new(Status::GenericFailure, error.to_string()))
+        .map_err(|_| offset_error())
         .and_then(js_range)
 }
 
@@ -282,13 +315,15 @@ fn core_finding(finding: FindingInput) -> datafog_core::Finding {
 }
 
 fn js_privacy_error(error: datafog_core::PrivacyError) -> Error {
-    let payload = serde_json::json!({
-        "code": error.code().as_str(),
-        "reason": error.reason().map(datafog_core::PrivacyErrorReason::as_str),
-        "message": error.to_string(),
-        "path": error.path(),
-        "findingIndex": error.finding_index(),
-    });
+    let payload = error_report(
+        error.code().code(),
+        error.code().as_str(),
+        serde_json::json!({
+            "reason": error.reason().map(datafog_core::PrivacyErrorReason::as_str),
+            "path": error.path(),
+            "findingIndex": error.finding_index(),
+        }),
+    );
     let status = match error.code() {
         datafog_core::PrivacyErrorCode::InternalError
         | datafog_core::PrivacyErrorCode::KeyProviderUnavailable
@@ -419,7 +454,11 @@ fn core_key_bindings(
                 .get(resolved.selector_index as usize)
                 .cloned()
                 .ok_or_else(|| {
-                    Error::new(Status::InvalidArg, "resolved key selector index is invalid")
+                    js_error(
+                        Code::InternalInvalidRequest,
+                        "invalid_key_selector",
+                        serde_json::json!({}),
+                    )
                 })?;
             Ok(datafog_core::ResolvedKeyBinding::new(
                 selector,

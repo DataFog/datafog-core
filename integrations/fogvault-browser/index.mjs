@@ -11,7 +11,7 @@ const randomId = () => {
 const clear = record => { record?.metadata?.fill(0); record?.payload?.fill(0); };
 function discardPrepared(prepared) {
   try { prepared.discard(); }
-  catch (error) { if (error?.code !== 'inactive_plan') throw error; }
+  catch (error) { if (error?.detail !== 'inactive_plan') throw error; }
 }
 function receipt(value) {
   if (!value || typeof value.generation !== 'bigint' || value.generation < 0n ||

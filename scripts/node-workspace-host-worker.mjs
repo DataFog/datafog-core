@@ -16,6 +16,6 @@ try {
     workspace.activateSaved(plan,heads.expectedHead,confirmed);
     parentPort.postMessage({saved:true,activated:true,released:true,text,head:workspace.head()});
   } catch(error) {
-    parentPort.postMessage({saved:false,activated:false,released:false,code:error.code,head:workspace.head()});
+    parentPort.postMessage({saved:false,activated:false,released:false,code:error.detail??error.code,head:workspace.head()});
   }
 } finally {bytes?.fill(0);workspace?.close();store.close();key.fill(0);}

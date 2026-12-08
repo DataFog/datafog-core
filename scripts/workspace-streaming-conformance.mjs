@@ -12,7 +12,7 @@ function seed(api) {
 }
 function counts(text,restoredMarkers) {return {bytes:new TextEncoder().encode(text).length,codepoints:[...text].length,utf16:text.length,restoredMarkers};}
 function failure(call,code) {
-  try {call();} catch(error) {assert(error.code===code,"stream error code differs");return error;}
+  try {call();} catch(error) {assert(error.detail===code,"stream error code differs");return error;}
   throw new Error("stream call unexpectedly succeeded");
 }
 export async function verifyWorkspaceStreaming(api,fixture) {
@@ -51,13 +51,13 @@ export async function verifyWorkspaceStreaming(api,fixture) {
         } else if(step.expectError) {
           assert(error instanceof api.DataFogError,`streaming ${scenario.id}/${step.op} must throw DataFogError`);
           const expected=step.expectError;
-          assert(error.code===expected.code && error.complete===false,`streaming ${scenario.id}/${step.op} terminal differs`);
+          assert(error.detail===expected.code && error.complete===false,`streaming ${scenario.id}/${step.op} terminal differs`);
           equal(error.delivered,counts(expected.deliveredText,expected.restoredMarkers),"delivered counts differ");
           if(expected.issueKind) assert(error.markerIssues?.[0]?.kind===expected.issueKind,"marker classification differs");
           if(expected.markerIssues) equal(error.markerIssues,expected.markerIssues,"original Unicode marker ranges differ");
           assert(!("text" in error),"stream failure exposed text");
           assert(!JSON.stringify(error).includes("Jane"),"stream error exposed a private value");
-          steps.push({error:{code:error.code,delivered:error.delivered,complete:error.complete,markerIssues:error.markerIssues}});
+          steps.push({error:{code:error.detail,delivered:error.delivered,complete:error.complete,markerIssues:error.markerIssues}});
         } else {assert(!error,`streaming ${scenario.id}/${step.op} failed`);steps.push({ok:null});}
       }
       if(scenario.strictR2) {
@@ -127,8 +127,8 @@ export async function runWorkspaceStreamingContract(api,fixture) {
             }
             steps.push({op:step.op,ok:true,value:value??null});
           } catch(error) {
-            if(!(error instanceof api.DataFogError) || error.message!==error.code) throw new Error("streaming SDK returned an unstructured error");
-            steps.push({op:step.op,ok:false,error:{code:error.code,findingIndex:error.findingIndex??null,inputIndex:error.inputIndex??null,markerIssues:error.markerIssues??[],reviewConflicts:error.reviewConflicts??[],delivered:error.delivered??null,complete:error.complete??null}});
+            if(!(error instanceof api.DataFogError) || typeof error.detail!=="string") throw new Error("streaming SDK returned an unstructured error");
+            steps.push({op:step.op,ok:false,error:{code:error.detail,findingIndex:error.findingIndex??null,inputIndex:error.inputIndex??null,markerIssues:error.markerIssues??[],reviewConflicts:error.reviewConflicts??[],delivered:error.delivered??null,complete:error.complete??null}});
           }
         }
       } finally {stream.close();workspace.close();}

@@ -6,7 +6,7 @@ use datafog_core::workspace::{
     WorkspaceInput,
 };
 use napi::bindgen_prelude::Buffer;
-use napi::{Env, Error, Status};
+use napi::{Env, Error};
 use napi_derive::napi;
 use serde::Deserialize;
 use serde_json::json;
@@ -37,7 +37,11 @@ fn marker_issue_value(issue: &workspace::MarkerIssue) -> serde_json::Value {
 }
 fn from_error(error: WorkspaceError) -> Error {
     let issues: Vec<_> = error.marker_issues.iter().map(marker_issue_value).collect();
-    Error::new(Status::GenericFailure, json!({ "code": error.code.as_str(), "message": error.code.as_str(), "findingIndex": error.finding_index, "inputIndex": error.input_index, "markerIssues": issues, "reviewConflicts": error.review_conflicts }).to_string())
+    crate::js_error(
+        error.code.code(),
+        error.code.as_str(),
+        json!({ "findingIndex": error.finding_index, "inputIndex": error.input_index, "markerIssues": issues, "reviewConflicts": error.review_conflicts }),
+    )
 }
 fn id(bytes: &[u8]) -> Result<workspace::PublicId, Error> {
     bytes.try_into().map_err(|_| failure(ErrorCode::InvalidId))
@@ -175,7 +179,7 @@ fn adapt_review(input: ReviewInputData) -> Result<AdaptedReview, WorkspaceError>
         > workspace::MAX_FINDINGS
     {
         return Err(WorkspaceError {
-            code: ErrorCode::ResourceLimit,
+            code: ErrorCode::InputLimit,
             finding_index: None,
             input_index: None,
             marker_issues: Vec::new(),
@@ -351,7 +355,7 @@ impl NativeWorkspace {
     #[napi(js_name = "history_coverage")]
     pub fn history_coverage(&self) -> Result<String, Error> {
         serde_json::to_string(&self.inner.history_coverage().map_err(from_error)?)
-            .map_err(|_| failure(ErrorCode::ResourceLimit))
+            .map_err(|_| failure(ErrorCode::ArithmeticLimit))
     }
     #[napi(js_name = "prepare_outcome")]
     pub fn prepare_outcome(
@@ -360,7 +364,7 @@ impl NativeWorkspace {
         context_json: String,
     ) -> Result<u32, Error> {
         if self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::RangeLimit));
         }
         if outcome_json.len() > 128 {
             return Err(failure(ErrorCode::InvalidOperation));
@@ -377,7 +381,7 @@ impl NativeWorkspace {
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let plan = self
             .inner
             .prepare_outcome(
@@ -413,15 +417,18 @@ impl NativeWorkspace {
     }
     #[napi(js_name = "prepare_forget")]
     pub fn prepare_forget(&mut self, codes_json: String, operation: Buffer) -> Result<u32, Error> {
-        if codes_json.len() > workspace::MAX_BUNDLE_BYTES || self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+        if codes_json.len() > workspace::MAX_BUNDLE_BYTES {
+            return Err(failure(ErrorCode::InputLimit));
+        }
+        if self.plans.len() >= 32 {
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let codes: Vec<String> =
             serde_json::from_str(&codes_json).map_err(|_| failure(ErrorCode::InvalidMarker))?;
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let plan = self
             .inner
             .prepare_forget(&codes, id(&operation)?)
@@ -437,15 +444,18 @@ impl NativeWorkspace {
         edits_json: String,
         operation: Buffer,
     ) -> Result<u32, Error> {
-        if edits_json.len() > workspace::MAX_BUNDLE_BYTES || self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+        if edits_json.len() > workspace::MAX_BUNDLE_BYTES {
+            return Err(failure(ErrorCode::InputLimit));
+        }
+        if self.plans.len() >= 32 {
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let edits: workspace::PolicyEdits =
             serde_json::from_str(&edits_json).map_err(|_| failure(ErrorCode::InvalidPolicy))?;
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let plan = self
             .inner
             .prepare_policy_changes(&edits, id(&operation)?)
@@ -491,7 +501,7 @@ impl NativeWorkspace {
     #[napi(js_name = "review")]
     pub fn review(&self, input_json: String) -> Result<String, Error> {
         if input_json.len() > workspace::MAX_BUNDLE_BYTES {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
         }
         let data: ReviewInputData =
             serde_json::from_str(&input_json).map_err(|_| failure(ErrorCode::InvalidFinding))?;
@@ -499,19 +509,22 @@ impl NativeWorkspace {
         let value =
             review_value(self.inner.review(input.as_input()).map_err(from_error)?).to_string();
         if value.len() > workspace::MAX_BUNDLE_BYTES {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
         }
         Ok(value)
     }
     #[napi(js_name = "prepare_review")]
     pub fn prepare_review(&mut self, inputs_json: String, operation: Buffer) -> Result<u32, Error> {
-        if inputs_json.len() > workspace::MAX_BUNDLE_BYTES || self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+        if inputs_json.len() > workspace::MAX_BUNDLE_BYTES {
+            return Err(failure(ErrorCode::InputLimit));
+        }
+        if self.plans.len() >= 32 {
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let data: Vec<ReviewInputData> =
             serde_json::from_str(&inputs_json).map_err(|_| failure(ErrorCode::InvalidFinding))?;
         if data.len() > workspace::MAX_INPUTS {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
         }
         let mut inputs = Vec::with_capacity(data.len());
         for (input_index, input) in data.into_iter().enumerate() {
@@ -524,7 +537,7 @@ impl NativeWorkspace {
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let plan = self
             .inner
             .prepare_review(&borrowed, id(&operation)?)
@@ -541,12 +554,12 @@ impl NativeWorkspace {
         context: Option<String>,
     ) -> Result<u32, Error> {
         if self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let plan = if let Some(context) = context {
             let parsed = operation_context(&context)?;
             if parsed.id != id(&operation)? {
@@ -571,20 +584,22 @@ impl NativeWorkspace {
     ) -> Result<u32, Error> {
         if findings_json.len() > workspace::MAX_BUNDLE_BYTES
             || text.len() > workspace::MAX_SOURCE_BYTES
-            || self.plans.len() >= 32
         {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
+        }
+        if self.plans.len() >= 32 {
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let inputs: Vec<FindingInput> =
             serde_json::from_str(&findings_json).map_err(|_| failure(ErrorCode::InvalidFinding))?;
         if inputs.len() > workspace::MAX_FINDINGS {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
         }
         let findings = adapt_findings(inputs).map_err(from_error)?;
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let plan = self
             .inner
             .prepare(&text, &findings, id(&operation)?)
@@ -601,19 +616,22 @@ impl NativeWorkspace {
         operation: Buffer,
         context: Option<String>,
     ) -> Result<u32, Error> {
-        if inputs_json.len() > workspace::MAX_BUNDLE_BYTES || self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+        if inputs_json.len() > workspace::MAX_BUNDLE_BYTES {
+            return Err(failure(ErrorCode::InputLimit));
+        }
+        if self.plans.len() >= 32 {
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let inputs: Vec<Input> =
             serde_json::from_str(&inputs_json).map_err(|_| failure(ErrorCode::InvalidFinding))?;
         if inputs.len() > workspace::MAX_INPUTS {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
         }
         let mut findings = Vec::with_capacity(inputs.len());
         for (input_index, input) in inputs.iter().enumerate() {
             if input.findings.len() > workspace::MAX_FINDINGS {
                 return Err(from_error(WorkspaceError {
-                    code: ErrorCode::ResourceLimit,
+                    code: ErrorCode::InputLimit,
                     input_index: Some(input_index),
                     marker_issues: Vec::new(),
                     review_conflicts: Vec::new(),
@@ -635,7 +653,7 @@ impl NativeWorkspace {
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let plan = if let Some(context) = context {
             let parsed = operation_context(&context)?;
             if parsed.id != id(&operation)? {

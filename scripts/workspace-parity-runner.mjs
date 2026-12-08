@@ -131,9 +131,9 @@ export function runWorkspaceContract(api,fixture) {
         }
         if(command.expectCode)bad();assertJavaScriptWorkspaceHeads(value);entry={call:command.call,ok:true,value:canonicalWorkspaceValue(value)};
       } catch(error) {
-        if(!workspaceErrors.has(error?.code) || error.code!==command.expectCode || error.message!==error.code)bad();
+        if(!workspaceErrors.has(error?.detail) || error.detail!==command.expectCode)bad();
         if(conversationProfile && "text" in error)bad();
-        entry={call:command.call,ok:false,error:canonicalWorkspaceValue({code:error.code,inputIndex:error.inputIndex??null,findingIndex:error.findingIndex??null,markerIssues:error.markerIssues??[],reviewConflicts:error.reviewConflicts??[],...(conversationProfile?{delivered:error.delivered??null,complete:error.complete??null}:{})})};
+        entry={call:command.call,ok:false,error:canonicalWorkspaceValue({code:error.detail,inputIndex:error.inputIndex??null,findingIndex:error.findingIndex??null,markerIssues:error.markerIssues??[],reviewConflicts:error.reviewConflicts??[],...(conversationProfile?{delivered:error.delivered??null,complete:error.complete??null}:{})})};
       }
       steps.push(entry);
     }

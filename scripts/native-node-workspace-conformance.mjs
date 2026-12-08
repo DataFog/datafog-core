@@ -9,7 +9,7 @@ export async function verifyNativeWorkspace(api, counters) {
   const shared = await verifyWorkspace({...api, init: async () => {}}, counters);
   const id = value => new Uint8Array(16).fill(value);
   const throws = (action, code) => assert.throws(action, error =>
-    error instanceof api.DataFogError && error.code === code && error.message === code);
+    error instanceof api.DataFogError && error.detail===code);
   assert.equal(api.NativeWorkspace, undefined, "raw native plan handles are not package exports");
   const namespace=id(51), operation=id(52);
   const workspace=api.Workspace.create(namespace,operation);
@@ -38,7 +38,7 @@ export async function verifyNativeWorkspace(api, counters) {
   const nullCorrections={...emptyReview,corrections:null};
   throws(()=>workspace.review(nullCorrections),"invalid_finding");
   throws(()=>workspace.prepareReview([nullCorrections],id(53)),"invalid_finding");
-  assert.throws(()=>workspace.prepareReview([emptyReview,nullCorrections],id(53)),error=>error.code==="invalid_finding" && error.inputIndex===1);
+  assert.throws(()=>workspace.prepareReview([emptyReview,nullCorrections],id(53)),error=>error.detail==="invalid_finding" && error.inputIndex===1);
   const change=workspace.prepare(text,[finding],id(53));
   const heads=change.heads(), encoded=change.exportCandidateBundle();
   const output=change.preview().text;
@@ -88,7 +88,7 @@ export async function verifyNativeWorkspace(api, counters) {
   assert.equal(live.finalize().complete,true);
   const oversized=workspace.progressiveRestore();
   const previous=oversized.feed(new TextEncoder().encode("safe ")).delivered;
-  assert.throws(()=>oversized.feed(new Uint8Array(16*1024*1024+1)),error=>{assert.equal(error.code,"resource_limit");assert.equal(error.complete,false);assert.deepEqual(error.delivered,previous);return true;});
+  assert.throws(()=>oversized.feed(new Uint8Array(16*1024*1024+1)),error=>{assert.equal(error.detail,"resource_limit");assert.equal(error.complete,false);assert.deepEqual(error.delivered,previous);return true;});
   throws(()=>oversized.finalize(),"inactive_stream");
   oversized.close();buffered.close();live.close();
   workspace.close();other.close();

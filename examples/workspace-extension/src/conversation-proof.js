@@ -7,7 +7,7 @@ import {HostError} from "./rpc.js";
 const operation=()=>({id:randomId(),occurredAtMs:Date.now()});
 let transportCalls=0;
 const check=(condition,label)=>{if(!condition)throw new Error(label);};
-const reject=(call,code)=>{let failure;try{call();}catch(error){failure=error;}check(failure?.code===code,`expected ${code}`);return failure;};
+const reject=(call,code)=>{let failure;try{call();}catch(error){failure=error;}check(failure?.detail===code,`expected ${code}`);return failure;};
 function input(text,name) {
   const start=name===undefined?-1:text.indexOf(name),prefix=start<0?0:new TextEncoder().encode(text.slice(0,start)).length;
   return {text,scannerFindings:[],userSelections:name===undefined?[]:[{entityType:"PERSON",matchedText:name,range:{unit:"utf8_bytes",start:prefix,end:prefix+new TextEncoder().encode(name).length}}]};

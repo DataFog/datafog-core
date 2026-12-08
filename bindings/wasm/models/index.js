@@ -1,7 +1,7 @@
 import { init, DataFogError } from "../index.js";
 import { BrowserModelContract } from "../dist/datafog_wasm.js";
 
-function modelError(error, code = "model_inference_failed", path = "/backend") {
+function modelError(error, detail = "model_inference_failed", path = "/backend") {
   if (error instanceof DataFogError) return error;
   try {
     const details = typeof error === "string" ? JSON.parse(error) : undefined;
@@ -14,21 +14,11 @@ function modelError(error, code = "model_inference_failed", path = "/backend") {
   } catch {
     // Inference runtime errors are sanitized; they may contain source text.
   }
-  return new DataFogError({
-    code,
-    reason: "operation_failed",
-    path,
-    message: "browser model operation failed",
-  });
+  return new DataFogError({ detail, reason: "operation_failed", path });
 }
 
-function stateError(code, reason) {
-  return new DataFogError({
-    code,
-    reason,
-    path: "/backend",
-    message: "browser model session is unavailable",
-  });
+function stateError(detail, reason) {
+  return new DataFogError({ detail, reason, path: "/backend" });
 }
 
 /** Explicit, optional English GLiNER2.5 Small inference. No runtime is loaded on import. */

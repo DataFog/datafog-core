@@ -14,6 +14,8 @@
   "type": "module",
   "files": [
     "index.js",
+    "errors.js",
+    "errors.json",
     "index.d.ts",
     "dist",
     "models",
@@ -24,6 +26,7 @@
       "types": "./index.d.ts",
       "import": "./index.js"
     },
+    "./errors.json": "./errors.json",
     "./models": {
       "types": "./models/index.d.ts",
       "import": "./models/index.js"

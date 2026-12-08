@@ -43,7 +43,7 @@ export function verifyEmailContext(api, records) {
     ]) {
       let rejected = false;
       try { call(); }
-      catch (error) { rejected = error.code === "invalid_configuration" && error.path === "/format"; }
+      catch (error) { rejected = error.detail === "invalid_configuration" && error.path === "/format"; }
       if (!rejected) throw new Error("Invalid source format accepted");
     }
   }

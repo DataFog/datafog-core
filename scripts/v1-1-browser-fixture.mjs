@@ -12,7 +12,7 @@ const random = () => crypto.getRandomValues(new Uint8Array(16));
 const hex = value => Array.from(value, n => n.toString(16).padStart(2, '0')).join('');
 const check = (condition, message) => {if (!condition) throw Error(message);};
 const reject = async (action, code) => {
-  try {await action();} catch (error) {if (code) check(error.code === code, `expected ${code}, got ${error.code}`); return;}
+  try {await action();} catch (error) {if (code) check(error.detail === code, `expected ${code}, got ${error.detail}`); return;}
   throw Error('operation unexpectedly succeeded');
 };
 const fogOptions = {limits: {payload: 16 * 1024 * 1024, metadata: 88, records: 64}, storageProfile: 'arraybuffer', kdfProfiles: [{memory_kib: 65536, passes: 3}]};

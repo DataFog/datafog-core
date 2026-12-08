@@ -16,7 +16,7 @@ export async function verifyWorkspaceBackupFields(api,fixture) {
     for(const candidate of fixture.rejections) {
       let rejected;
       try{api.Workspace.openBundle(bytes(candidate.bundleHex)).close();}catch(error){rejected=error;}
-      check(rejected instanceof api.DataFogError && rejected.code===candidate.code && rejected.message===candidate.code,"missing/malformed current snapshot was not rejected by Core");
+      check(rejected instanceof api.DataFogError && rejected.detail===candidate.code,"missing/malformed current snapshot was not rejected by Core");
       check(!rejected.markerIssues?.length && !rejected.reviewConflicts?.length,"snapshot error exposed unrelated source diagnostics");
     }
     check(equal([...workspace.exportBundle()],[...original]),"decoder rejection mutated current state");

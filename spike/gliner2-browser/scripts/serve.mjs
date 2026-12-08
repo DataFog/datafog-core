@@ -52,7 +52,7 @@ export function createModelServer() {
         !file.startsWith(allowedRoot + sep) ||
         !(
           sdk
-            ? ["index.js", "index.d.ts", "models", "dist"]
+            ? ["index.js", "errors.js", "index.d.ts", "models", "dist"]
             : ["public", "models", "node_modules"]
         ).includes(relative(allowedRoot, file).split(sep)[0]) ||
         !(await stat(file)).isFile()

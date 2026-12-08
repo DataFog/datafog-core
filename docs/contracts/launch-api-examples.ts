@@ -139,7 +139,7 @@ export function progressiveResponse(
 
 /** Call only after narrowing an actual SDK error; never forward provider error messages. */
 export function typedFailure(error: BrowserError | NodeError) {
-  const policyFailure: boolean = error.code === "invalid_policy";
+  const policyFailure: boolean = error.detail === "invalid_policy";
   const index: number | null | undefined = error.inputIndex;
   const incomplete: false | undefined = error.complete;
   const priorBytes: number | undefined = error.delivered?.bytes;
@@ -223,10 +223,11 @@ export function scopedConversationTypes(
   } finally { strict.close(); }
 }
 
-/** All four actual C2 codes belong to both JavaScript SDK declarations. */
+/** All four actual C2 failures are reported as details of one catalog code in both JavaScript SDKs. */
 export function conversationFailureCodes(error: BrowserError | NodeError) {
-  const codes: readonly (BrowserError["code"] & NodeError["code"])[] = [
+  const code: BrowserError["code"] & NodeError["code"] = "internal.invalid_request";
+  const details: readonly string[] = [
     "invalid_conversation", "conversation_unknown", "conversation_pending", "invalid_send_intent",
   ];
-  return codes.some(code => code === error.code);
+  return error.code === code && details.includes(error.detail);
 }

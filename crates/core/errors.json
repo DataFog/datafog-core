@@ -39,7 +39,8 @@
       "action": "retry",
       "message": "The name and address model is busy.",
       "details": [
-        "model_busy"
+        "model_busy",
+        "model_session_busy"
       ]
     },
     "model.unavailable": {
@@ -59,7 +60,8 @@
       "action": "none",
       "message": "The name and address model stopped before it finished.",
       "details": [
-        "model_cancelled"
+        "model_cancelled",
+        "model_request_cancelled"
       ]
     },
     "review.overlapping_findings": {
@@ -131,7 +133,8 @@
         "ownership_transferred",
         "import_closed",
         "import_requires_reopen",
-        "closed_owner"
+        "closed_owner",
+        "workspace_closed"
       ]
     },
     "vault.changed_elsewhere": {
@@ -149,7 +152,8 @@
       "details": [
         "resource_limit",
         "operation_in_progress",
-        "vault_busy"
+        "vault_busy",
+        "workspace_busy"
       ]
     },
     "vault.full": {
@@ -251,7 +255,10 @@
         "wrong_thread",
         "invalid_app_id",
         "key_required",
-        "resource_limit"
+        "resource_limit",
+        "invalid_input",
+        "invalid_key_selector",
+        "stale_review"
       ]
     },
     "internal.unexpected": {
@@ -261,7 +268,9 @@
         "resource_limit",
         "internal_error",
         "cleanup_failed",
-        "native_error"
+        "native_error",
+        "offset_conversion_failed",
+        "serialization_failed"
       ]
     }
   }

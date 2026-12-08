@@ -1,10 +1,11 @@
+import {DataFogError} from '../index.js';
 import {CnnSession} from './index.js';
 
 const reviews = new WeakMap();
 const token = Symbol('browser-workspace');
 
-export class BrowserWorkspaceError extends Error {
-  constructor(code) { super(`Browser Workspace operation failed (${code})`); this.name = 'BrowserWorkspaceError'; this.code = code; }
+export class BrowserWorkspaceError extends DataFogError {
+  constructor(detail) { super({detail}); this.name = 'BrowserWorkspaceError'; }
 }
 
 class Review {

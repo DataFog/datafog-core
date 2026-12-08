@@ -211,4 +211,14 @@ impl Code {
             Self::InternalUnexpected => "An unexpected error has occurred.",
         }
     }
+    /// Catalog fields of a binding error report: `code`, `detail`, `action`,
+    /// and `message`. `detail` is the specific code that failed.
+    pub fn report(self, detail: &str) -> serde_json::Map<String, serde_json::Value> {
+        let mut report = serde_json::Map::new();
+        report.insert("code".into(), self.as_str().into());
+        report.insert("detail".into(), detail.into());
+        report.insert("action".into(), self.action().as_str().into());
+        report.insert("message".into(), self.message().into());
+        report
+    }
 }

@@ -6,6 +6,8 @@ import path from "node:path";
 import {randomBytes} from "node:crypto";
 import {Workspace} from "@datafog/node";
 import {EncryptedWorkspaceStore,HostFailure,runPreparedRequest,restoreStoredResponse,restoreStoredResponseProgressively} from "./node-workspace-host.mjs";
+// DataFogError reports its specific failure as `detail`; HostFailure uses `code`.
+const failureCode=error=>error?.detail??error?.code;
 
 export async function verifyNodeToolEnvelope() {
   const directory=await mkdtemp(path.join(tmpdir(),"datafog-tool-envelope-")),key=randomBytes(32);
@@ -63,20 +65,20 @@ export async function verifyNodeToolEnvelope() {
     // Equal values in simultaneous requests are not a correlation key.
     const [a,b]=await Promise.all([prepare(owners[0],"request_a",10),prepare(owners[1],"request_b",11)]);
     for(const item of [a,b])assert.equal(textOf(strict(item,response(textOf(item.sent)))),value);
-    assert.throws(()=>strict(a,response(textOf(a.sent)),b.capability),error=>error.code==="invalid_response_context");
-    assert.throws(()=>strict(a,response(textOf(a.sent)),a.capability,b.owner),error=>error.code==="invalid_response_context");
-    assert.throws(()=>strict(a,response(textOf(a.sent)),Object.freeze({})),error=>error.code==="invalid_response_context");
+    assert.throws(()=>strict(a,response(textOf(a.sent)),b.capability),error=>failureCode(error)==="invalid_response_context");
+    assert.throws(()=>strict(a,response(textOf(a.sent)),a.capability,b.owner),error=>failureCode(error)==="invalid_response_context");
+    assert.throws(()=>strict(a,response(textOf(a.sent)),Object.freeze({})),error=>failureCode(error)==="invalid_response_context");
     // Same workspace and same aliases still require distinct trusted request routes.
     const [followA,followB]=await Promise.all([prepare(owners[0],"follow_a",12),prepare(owners[0],"follow_b",13)]);
     assert.equal(textOf(followA.sent),textOf(followB.sent));
-    assert.throws(()=>strict(followA,response(textOf(followA.sent)),followB.capability),error=>error.code==="invalid_response_context");
+    assert.throws(()=>strict(followA,response(textOf(followA.sent)),followB.capability),error=>failureCode(error)==="invalid_response_context");
     for(const item of [followA,followB])assert.equal(textOf(strict(item,response(textOf(item.sent)))),value);
     const opened=store.load(owners[0]);let workspace;
     try {workspace=Workspace.openBundle(opened.bundle);assert.equal(workspace.recall("Opaque Tool Person").findings.length,0);}
     finally {opened.bundle.fill(0);workspace?.close();}
 
     const invalid=response(`safe ${unknown}`),unchanged=JSON.stringify(invalid);
-    assert.throws(()=>strict(a,invalid),error=>error.code==="invalid_marker" && !("text" in error));
+    assert.throws(()=>strict(a,invalid),error=>failureCode(error)==="invalid_marker" && !("text" in error));
     assert.equal(JSON.stringify(invalid),unchanged,"strict failure publishes no partially restored envelope");
 
     const envelope=response(textOf(a.sent)),text=`👋 ${textOf(a.sent)}!`,bytes=new TextEncoder().encode(text),delivered=[];
@@ -85,19 +87,19 @@ export async function verifyNodeToolEnvelope() {
     assert(delivered.every(chunk=>chunk.requestId==="request_a"));
     const safe=new TextEncoder().encode("safe 👋 "),partial=[];
     await assert.rejects(()=>progressive(a,envelope,[safe,new TextEncoder().encode(unknown)],async chunk=>partial.push(chunk)),error=>{
-      assert.equal(error.code,"invalid_marker");assert.equal(error.complete,false);
+      assert.equal(failureCode(error),"invalid_marker");assert.equal(error.complete,false);
       assert.deepEqual(error.delivered,{bytes:10,codepoints:7,utf16:8,restoredMarkers:0});assert(!("text" in error));return true;
     });
     assert.deepEqual(partial.map(chunk=>chunk.text),["safe 👋 "]);
     const controller=new AbortController(),cancelled=[];
-    await assert.rejects(()=>progressive(a,envelope,[safe,bytes],async chunk=>{cancelled.push(chunk);controller.abort();},{signal:controller.signal}),error=>error.code==="cancelled" && error.complete===false && error.delivered.bytes===10);
+    await assert.rejects(()=>progressive(a,envelope,[safe,bytes],async chunk=>{cancelled.push(chunk);controller.abort();},{signal:controller.signal}),error=>failureCode(error)==="cancelled" && error.complete===false && error.delivered.bytes===10);
     assert.deepEqual(cancelled.map(chunk=>chunk.text),["safe 👋 "]);
     let emitted=0;
-    await assert.rejects(()=>progressive(a,envelope,[bytes],async()=>{emitted++;},{capability:b.capability}),error=>error.code==="invalid_response_context");
+    await assert.rejects(()=>progressive(a,envelope,[bytes],async()=>{emitted++;},{capability:b.capability}),error=>failureCode(error)==="invalid_response_context");
     assert.equal(emitted,0);
     // A trusted route is not permission to stream against a different saved head.
     await prepare(owners[0],"changed_head",14,"Synthetic Later Person");
-    await assert.rejects(()=>progressive(a,envelope,[bytes],async()=>{emitted++;}),error=>error.code==="workspace_conflict" && error.complete===false && error.delivered.bytes===0);
+    await assert.rejects(()=>progressive(a,envelope,[bytes],async()=>{emitted++;}),error=>failureCode(error)==="workspace_conflict" && error.complete===false && error.delivered.bytes===0);
     assert.equal(emitted,0,"stale-head rejection precedes every progressive delivery");
     return {scope:"synthetic explicitly designated text slots only; Node installed SDK/SQLite, not provider translation or Python acceptance",
       concurrentEqualValues:true,sameWorkspaceRequestIsolation:true,correlationRejects,opaqueToolMetadataUnchanged:true,

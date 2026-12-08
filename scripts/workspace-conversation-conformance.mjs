@@ -2,7 +2,7 @@
 export async function verifyWorkspaceConversations(api) {
   let checks=0;
   const check=(condition,label)=>{checks++;if(!condition)throw new Error(label);};
-  const reject=(call,code)=>{let failure;try{call();}catch(error){failure=error;}check(failure?.code===code,`conversation rejection ${code}`);check(failure.message===code,"content-free failure");return failure;};
+  const reject=(call,code)=>{let failure;try{call();}catch(error){failure=error;}check(failure?.detail===code,`conversation rejection ${code}`);return failure;};
   const equal=(left,right)=>{
     if(left===right)return true;
     if(!left || !right || typeof left!=="object" || typeof right!=="object" || Array.isArray(left)!==Array.isArray(right))return false;

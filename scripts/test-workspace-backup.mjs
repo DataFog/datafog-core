@@ -187,7 +187,7 @@ async function verifyOperationFieldBackups({launch,close,unlock,status,check,fix
           const coverage=equal(workspace.historyCoverage(),gold.historyCoverage);
           const aliases=gold.aliases.every(alias=>workspace.restore(alias.marker)===alias.value);
           const first=gold.operations.find(row=>row.kind==="user_cancelled");let replay;
-          try{workspace.prepareWithOperation("ordinary",[],{id:Uint8Array.from(first.id),occurredAtMs:0});}catch(error){replay=error.code;}
+          try{workspace.prepareWithOperation("ordinary",[],{id:Uint8Array.from(first.id),occurredAtMs:0});}catch(error){replay=error.detail;}
           const envelope=Object.fromEntries(["vaultId","workspaceId","keyId","keyNonce","wrappedKey","nonce"].map(key=>[key,toBase64url(record[key])]));
           return {retained,prefix,recovery,freshHead,totals,coverage,aliases,replay,envelope};
         } finally{workspace?.close();recovered?.fill(0);original.fill(0);opened.bundle.fill(0);}

@@ -8,7 +8,7 @@ const cases=[],names=[],vaults=new Set(),sessions=new Set();
 const password='synthetic-only legacy password',text='🦀 alice@example.test';
 const require=(v,m)=>{if(!v)throw Error(m);};
 const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
-async function rejected(fn,code){try{await fn();}catch(e){require(!code||e.code===code,`expected ${code}, got ${e.code??e.message}`);return e;}throw Error('expected rejection');}
+async function rejected(fn,code){try{await fn();}catch(e){require(!code||(e.detail??e.code)===code,`expected ${code}, got ${e.detail??e.code??e.message}`);return e;}throw Error('expected rejection');}
 async function record(id,fn){try{const proof=await fn();cases.push({id,status:'pass',executed:true,...proof});}catch(e){cases.push({id,status:'fail',executed:true,code:e.code??e.name,message:e.message});throw e;}}
 const options={limits:{payload:16*1024*1024,metadata:88,records:64},storageProfile:'arraybuffer',kdfProfiles:[{memory_kib:65536,passes:3}]};
 async function destination(){const vault=new FogVault(options);vaults.add(vault);const name='datafog-synthetic-legacy-'+crypto.randomUUID();names.push(name);await vault.create(name,password);return{vault,name,recordId:randomId()};}
