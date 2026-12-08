@@ -40,12 +40,15 @@ producer, so tests do not validate an importer against its own serializer.
 Call `close` or abort the supplied signal to discard a session. Cancellation
 terminates a pending KDF; after publication starts it locks the exclusive fresh
 destination. A late persisted save may require receipt reconciliation and fresh
-reopen; cancellation never promises rollback. Uncertain publication returns
-`import_requires_reopen` with the exact request ID and `requiresReopen: true`.
+reopen; cancellation never promises rollback. Cancellation reports
+`vault.cancelled` with detail `import_cancelled`. Uncertain publication reports
+detail `import_requires_reopen` with the exact request ID and `requiresReopen: true`.
 A cleanup failure cannot hide that outcome: the error also carries
 `cleanupFailed: true`; explicit close reports content-free `cleanup_failed`. Successful commit consumes the
 session and removes its abort listener, so later cancellation does not lock the
 returned owner. Serialize imports and destination creation/KDF work in the host.
+`LegacyImportError` exposes a catalog `code`, such as `vault.unreadable`, the
+specific `detail`, and the `action` that resolves it.
 JavaScript strings, CryptoKey cleanup and browser memory erasure are best effort.
 The 24 MiB archive / 16 MiB bundle caps do not establish peak-memory qualification.
 
