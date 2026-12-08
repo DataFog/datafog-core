@@ -371,6 +371,9 @@ impl CnnDetector {
             current = Some(label);
         }
         for span in &mut spans {
+            if span.native_label == "ADDRESS" {
+                span.end = span.start + address_field_boundary(&text[span.start..span.end]);
+            }
             while span.end > span.start {
                 let last = text[span.start..span.end]
                     .chars()
@@ -386,6 +389,22 @@ impl CnnDetector {
         Ok(spans)
     }
 }
+// A postal terminator followed by a separate labeled field is outside the
+// address, even when the CNN continues its BIO span into that field. Requiring
+// both cues preserves five-digit house numbers and country/unit continuations.
+fn address_field_boundary(value: &str) -> usize {
+    static BOUNDARY: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(concat!(
+            r"\b(?:AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|AS|GU|MP|PR|VI|AA|AE|AP)",
+            r"[ \t]+[0-9]{5}(?:-[0-9]{4})?(?P<boundary>,[ \t]*(?i:born|phone|telephone|mobile|email|e-mail|dob)\b)"
+        )).expect("valid address field boundary pattern")
+    });
+    BOUNDARY
+        .captures(value)
+        .and_then(|captures| captures.name("boundary"))
+        .map_or(value.len(), |matched| matched.start())
+}
+
 fn viterbi(logits: &[[f32; 5]]) -> Vec<usize> {
     if logits.is_empty() {
         return Vec::new();
@@ -518,6 +537,88 @@ mod tests {
                 .is_err()
         );
     }
+    #[test]
+    fn address_field_boundaries_require_postal_and_field_cues() {
+        for (value, expected) in [
+            (
+                "12 Cedar Road, Boston, MA 02215-1234, phone 617",
+                "12 Cedar Road, Boston, MA 02215-1234",
+            ),
+            (
+                "12345 Cedar Road, Boston, MA 02215, Phone 617",
+                "12345 Cedar Road, Boston, MA 02215",
+            ),
+            (
+                "👋 12 Cedar Road, Boston, MA 02215, email a@example.com",
+                "👋 12 Cedar Road, Boston, MA 02215",
+            ),
+        ] {
+            assert_eq!(&value[..address_field_boundary(value)], expected);
+        }
+        for value in [
+            "12345 Cedar Road, phone 617",
+            "12 Cedar Road, Boston, phone 617",
+            "12 Cedar Road, Boston, MA 02215, USA",
+            "12 Cedar Road, Boston, MA 02215, Unit 2",
+            "12 Cedar Road, Boston, MA 022151, phone 617",
+            "12 Cedar Road, Boston, MA 02215-12345, phone 617",
+            "12 Cedar Road, Boston, MA 02215, Phoenix",
+            "12 Cedar Road, London SW1A 1AA, phone 123",
+        ] {
+            assert_eq!(address_field_boundary(value), value.len(), "{value}");
+        }
+    }
+
+    #[test]
+    fn address_stops_before_following_date_and_phone_fields() {
+        let detector = CnnDetector::open().unwrap();
+        let cases = [
+            (
+                "Takahashi flagged a duplicate meal receipt submitted by logistics planner Robert A. Vance, who resided at 675 Cedar Ridge Road, Bellevue, WA 98004, born 1988-12-03, with personal contact email rob.vance.wa@inbox-sample.example.net and mobile number +1-206-555-0134.",
+                "675 Cedar Ridge Road, Bellevue, WA 98004",
+            ),
+            (
+                "Audit sign-off was countersigned by external compliance partner Dr. Amelia Earhart-Grant, residing at 880 Beacon Street, Boston, MA 02215, phone 617-555-0195, email a.grant@new-england-compliance.example.org, and verified against system gateway 203.0.113.199 under session identifier UUID 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.",
+                "880 Beacon Street, Boston, MA 02215",
+            ),
+        ];
+        for (body, expected) in cases {
+            for prefix in ["", "\n", "\n\n", "👋 "] {
+                let text = format!("{prefix}{body}");
+                for entities in [
+                    json!(["ADDRESS", "EMAIL", "PERSON", "DATE", "PHONE", "ZIP_CODE"]),
+                    json!(["ADDRESS"]),
+                ] {
+                    let result = detector.scan(&text, &json!({"entities":entities})).unwrap();
+                    let address = result
+                        .findings
+                        .iter()
+                        .find(|f| f.entity_type == "ADDRESS")
+                        .unwrap();
+                    assert_eq!(
+                        address.byte_range.end,
+                        text.find(expected).unwrap() + expected.len(),
+                        "prefix {prefix:?}"
+                    );
+                    assert!(
+                        expected.ends_with(&address.matched_text),
+                        "prefix {prefix:?}"
+                    );
+                    let transformed = crate::transform(
+                        &text,
+                        &result.findings,
+                        &crate::parse_transformation_config(
+                            &json!({"default":{"strategy":"redact"}}),
+                        )
+                        .unwrap(),
+                    )
+                    .unwrap();
+                    assert!(transformed.text.contains("[ADDRESS]"));
+                }
+            }
+        }
+    }
+
     #[test]
     fn disabled_accepts_model_selections_without_loading_weights() {
         let result = CnnDetector::scan_disabled(

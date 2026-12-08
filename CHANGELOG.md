@@ -6,6 +6,12 @@ Earlier release notes are in [docs/releases](docs/releases/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Embedded CNN mailing addresses stop at a US postal code before a following
+  labeled date or contact field, preventing address spans from conflicting with
+  DATE and PHONE findings during transformation (#274).
+
 ## [1.8.0] - 2026-11-18
 
 ### Changed
