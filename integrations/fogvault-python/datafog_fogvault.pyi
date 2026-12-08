@@ -1,4 +1,42 @@
-from typing import Any
+from typing import Any, Literal
+
+# Catalog values from crates/core/errors.json.
+_ErrorCode = Literal[
+    "scan.invalid_settings",
+    "scan.input_too_large",
+    "model.timeout",
+    "model.busy",
+    "model.unavailable",
+    "model.cancelled",
+    "review.overlapping_findings",
+    "placeholder.invalid",
+    "placeholder.unknown",
+    "placeholder.unsupported_version",
+    "token.expired",
+    "token.unavailable",
+    "key.unavailable",
+    "vault.closed",
+    "vault.changed_elsewhere",
+    "vault.busy",
+    "vault.full",
+    "vault.save_uncertain",
+    "vault.storage_failed",
+    "vault.wrong_credentials",
+    "vault.unsafe_storage",
+    "vault.unreadable",
+    "vault.unsupported_version",
+    "internal.invalid_request",
+    "internal.unexpected",
+]
+_ErrorAction = Literal[
+    "retry",
+    "reload",
+    "change_settings",
+    "edit_text",
+    "update",
+    "report_issue",
+    "none",
+]
 
 __version__: str
 
@@ -20,7 +58,9 @@ class ApplicationVault:
     def close(self) -> None: ...
 
 class FogVaultWorkspaceError(ValueError):
-    code: str
+    code: _ErrorCode
+    detail: str
+    action: _ErrorAction
     request_id: bytes
     requires_reopen: bool
     finding_index: int | None

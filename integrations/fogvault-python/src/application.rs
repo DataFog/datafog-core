@@ -6,7 +6,7 @@ use std::path::PathBuf;
 fn error(py: Python<'_>, e: app::Error) -> PyErr {
     match e {
         app::Error::Core(e) => native_error(py, Error::Core(e)),
-        e => fail(py, e.code()),
+        e => catalog_failure(py, e.catalog_code(), e.code()),
     }
 }
 fn operation_error(py: Python<'_>, e: app::Error, operation: core::PublicId) -> PyErr {
