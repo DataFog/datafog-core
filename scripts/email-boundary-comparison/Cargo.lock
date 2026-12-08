@@ -84,7 +84,7 @@ dependencies = [
 
 [[package]]
 name = "datafog-core"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "base64",
  "hmac",
@@ -113,7 +113,7 @@ version = "0.0.0"
 dependencies = [
  "datafog-core 0.4.4",
  "datafog-core 1.7.0",
- "datafog-core 1.8.0",
+ "datafog-core 1.8.1",
  "serde_json",
 ]
 
