@@ -450,7 +450,7 @@
     "RestoreStream"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "4e7ef6ef1530196ad0243e19090f68a771f847f302b1b488901e076b0180ee8c"
+   "declarationsSha256": "a84426f25e8c57fe326d06133f22fb819fa7aca25358269ab01f9cbf13c8dbf7"
   },
   "fogvault-browser": {
    "runtime": "integrations/fogvault-browser/index.mjs",
@@ -490,7 +490,7 @@
     "__version__"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "722bec518965ebfb38a986ea023860fef1ff631fb4fcb176f2f53b0b72ba8f99"
+   "declarationsSha256": "3b28a9d476bd505ce227e6d7a20bbf883a743faf67da9ca1e2a8c1db1683bb76"
   }
  },
  "rustIntegrations": [

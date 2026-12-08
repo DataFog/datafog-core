@@ -23,6 +23,7 @@
     "README.md",
     "LICENSE",
     "native-loader.mjs",
+    "errors.js",
     "native-artifacts.json",
     "datafog-fogvault.*.node"
   ],

@@ -1,5 +1,6 @@
 import {loadNative} from './native-loader.mjs';
 import {types} from 'node:util';
+import catalog from './errors.js';
 const {NativeOwner}=loadNative();
 const owners=new WeakMap(), changes=new WeakMap(), streams=new WeakMap();
 // Held values retain the owner, never their target. Cleanup only releases
@@ -11,10 +12,16 @@ const abandoned=new FinalizationRegistry(({owner,handle,method})=>{
 });
 const internal=Symbol('Core FogVault owner construction');
 const MAX=16*1024*1024;
+// Catalog codes for failures this layer raises; native failures carry their own.
+const adapterCodes={resource_limit:'scan.input_too_large',invalid_configuration:'scan.invalid_settings',native_error:'internal.unexpected'};
 export class DataFogVaultError extends Error {
-  constructor(code, detail={}) {super(code);this.name='DataFogVaultError';this.code=code;Object.assign(this,detail);}
+  constructor(detail, context={}) {
+    const code=catalog.errors[context.code]?context.code:adapterCodes[detail]??'internal.invalid_request',entry=catalog.errors[code];
+    super(entry.message);this.name='DataFogVaultError';Object.assign(this,context);
+    this.code=code;this.detail=detail;this.action=entry.action;this.message=entry.message;
+  }
 }
-const fail=code=>{throw new DataFogVaultError(code);};
+const fail=detail=>{throw new DataFogVaultError(detail);};
 function plain(value,depth=0,budget={items:0}) {
   if(depth>32||++budget.items>300000)fail('resource_limit');
   if(value===null||typeof value==='boolean')return value;
@@ -38,7 +45,7 @@ function plain(value,depth=0,budget={items:0}) {
   return out;
 }
 function serialized(value){const out=JSON.stringify(plain(value));if(Buffer.byteLength(out)>MAX)fail('resource_limit');return out;}
-function error(e){if(e instanceof DataFogVaultError)return e;try{const d=JSON.parse(e.message);if(typeof d.code==='string')return new DataFogVaultError(d.code,d);}catch{}return new DataFogVaultError('native_error');}
+function error(e){if(e instanceof DataFogVaultError)return e;try{const d=JSON.parse(e.message);if(typeof d.detail==='string')return new DataFogVaultError(d.detail,d);}catch{}return new DataFogVaultError('native_error');}
 function safeTyped(value,prototype){
   if(types.isProxy(value)||Object.getPrototypeOf(value)!==prototype)fail('invalid_transport');
   for(const key of ['buffer','byteLength','byteOffset','length','constructor',Symbol.iterator])if(Object.hasOwn(value,key))fail('invalid_transport');
@@ -95,7 +102,7 @@ export class NativeWorkspace {
   prepareRecovery(t,operationId){return stage(this,t,'prepareRecovery',id(operationId));}
   commit(t,change,approved,requestId){
     if(approved!==true)fail('approval_required');
-    const c=changes.get(change);if(!c||c.owner!==this)fail('foreign_change');
+    const c=changes.get(change);if(!c||c.owner!==this)fail('foreign_plan');
     const result=call(this,t,'commit',{handle:c.handle,approved:true,requestId:id(requestId)});
     abandoned.unregister(change);changes.delete(change);return result;
   }
@@ -111,7 +118,7 @@ export class NativeWorkspace {
 }
 function stage(owner,t,method,args){const {handle}=call(owner,t,method,args);return new PreparedChange(internal,owner,handle);}
 export class PreparedChange {
-  constructor(token,owner,handle){if(token!==internal)fail('foreign_change');changes.set(this,{owner,handle});abandoned.register(this,{owner,handle,method:'discard'},this);Object.freeze(this);}
+  constructor(token,owner,handle){if(token!==internal)fail('foreign_plan');changes.set(this,{owner,handle});abandoned.register(this,{owner,handle,method:'discard'},this);Object.freeze(this);}
   #call(t,method){const c=changes.get(this);if(!c)fail('inactive_plan');return call(c.owner,t,method,c.handle);}
   previews(t){return this.#call(t,'previews');}
   heads(t){return this.#call(t,'planHeads');}
