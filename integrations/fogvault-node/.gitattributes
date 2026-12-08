@@ -2,6 +2,7 @@
 index.mjs text eol=lf
 index.d.ts text eol=lf
 native-loader.mjs text eol=lf
+errors.js text eol=lf
 package.json text eol=lf
 README.md text eol=lf
 LICENSE text eol=lf
