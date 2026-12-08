@@ -173,7 +173,7 @@ window.coreFogVaultDone = (async () => {
       const other = await FogVaultWorkspace.open({Workspace, vault: competing, recordId: f.recordId});
       const stale = review(f.owner, 'Email first@example.test');
       const winning = await other.commit(review(other, 'Email second@example.test'), {approved: true});
-      await rejected(() => f.owner.commit(stale, {approved: true}), 'Conflict');
+      await rejected(() => f.owner.commit(stale, {approved: true}), 'vault_conflict');
       require(f.owner.closed, 'conflict retained Core authority');
       await rejected(() => f.owner.restore(winning.previews[0].text), 'owner_closed');
       await f.owner.lock(); await other.close();
@@ -351,7 +351,7 @@ window.coreFogVaultDone = (async () => {
       // Admission rejection is actual SDK behavior; it must never become a successful handoff.
       const limited = new FogVault({...options, limits: {...options.limits, payload: 1}}); owners.add(limited);
       const name = 'datafog-SYNTHETIC-joint-' + crypto.randomUUID(); names.push(name); await limited.create(name, password);
-      await rejected(() => FogVaultWorkspace.create({Workspace, vault: limited, recordId: randomId(), namespace: randomId()}), 'InvalidInput');
+      await rejected(() => FogVaultWorkspace.create({Workspace, vault: limited, recordId: randomId(), namespace: randomId()}), 'invalid_record');
       require((await limited.receipt()).generation === 0n, 'admission rejection mutated vault'); await limited.close();
     });
   } catch (error) { failure = {code: error.code || error.name, message: error.message}; }

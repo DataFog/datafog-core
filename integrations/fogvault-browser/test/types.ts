@@ -1,6 +1,6 @@
 import {Workspace, type WorkspaceReviewInput} from '@datafog/wasm';
 import {FogVault} from '@datafog/fogvault-browser';
-import {FogVaultWorkspace, type WorkspaceVaultPlan} from '@datafog/core-fogvault-browser';
+import {FogVaultWorkspace, WorkspaceVaultError, type WorkspaceVaultPlan, type DataFogErrorCode, type DataFogErrorAction} from '@datafog/core-fogvault-browser';
 
 async function consumer(vault: FogVault, recordId: Uint8Array, namespace: Uint8Array, input: WorkspaceReviewInput) {
   const owner = await FogVaultWorkspace.create({Workspace, vault, recordId, namespace});
@@ -25,3 +25,11 @@ async function consumer(vault: FogVault, recordId: Uint8Array, namespace: Uint8A
   return {exact, head};
 }
 void consumer;
+declare const failure: WorkspaceVaultError;
+const failureCode: DataFogErrorCode = failure.code;
+const failureAction: DataFogErrorAction = failure.action;
+const failureDetail: string = failure.detail;
+void failureCode; void failureAction; void failureDetail;
+// @ts-expect-error Codes are catalog codes, not free-form strings.
+const unknownCode: DataFogErrorCode = 'resource_limit';
+void unknownCode;
