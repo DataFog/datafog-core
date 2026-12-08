@@ -132,35 +132,49 @@ export interface ScanAndTransformConfig {
   readonly transform: TransformationConfig;
 }
 
+/** Catalog error code; `errors.json` lists each code's action, message, and details. */
 export type DataFogErrorCode =
-  | "closed_workspace" | "invalid_operation" | "operation_reused"
-  | "invalid_conversation" | "conversation_unknown" | "conversation_pending" | "invalid_send_intent"
-  | "inactive_plan" | "workspace_conflict" | "invalid_batch"
-  | "invalid_encoding" | "inactive_stream"
-  | "invalid_marker" | "invalid_snapshot" | "invalid_operation_id" | "invalid_policy" | "resource_limit"
-  | "invalid_configuration"
-  | "invalid_finding"
-  | "review_conflict"
-  | "key_provider_required"
-  | "key_not_found"
-  | "key_access_denied"
-  | "key_provider_unavailable"
-  | "invalid_key_material"
-  | "key_provider_error"
-  | "token_provider_required"
-  | "invalid_token"
-  | "unsupported_token_version"
-  | "token_not_found"
-  | "token_expired"
-  | "token_access_denied"
-  | "invalid_token_material"
-  | "token_provider_unavailable"
-  | "token_provider_error"
-  | "unsupported_strategy"
-  | "internal_error";
+  | "scan.invalid_settings"
+  | "scan.input_too_large"
+  | "model.timeout"
+  | "model.busy"
+  | "model.unavailable"
+  | "model.cancelled"
+  | "review.overlapping_findings"
+  | "placeholder.invalid"
+  | "placeholder.unknown"
+  | "placeholder.unsupported_version"
+  | "token.expired"
+  | "token.unavailable"
+  | "key.unavailable"
+  | "vault.closed"
+  | "vault.changed_elsewhere"
+  | "vault.busy"
+  | "vault.full"
+  | "vault.save_uncertain"
+  | "vault.storage_failed"
+  | "vault.wrong_credentials"
+  | "vault.unsafe_storage"
+  | "vault.unreadable"
+  | "vault.unsupported_version"
+  | "internal.invalid_request"
+  | "internal.unexpected";
+
+/** What resolves an error; see `errors.json` for each action's default line. */
+export type DataFogErrorAction =
+  | "retry"
+  | "reload"
+  | "change_settings"
+  | "edit_text"
+  | "update"
+  | "report_issue"
+  | "none";
 
 export declare class DataFogError extends Error {
   readonly code: DataFogErrorCode;
+  /** The specific failure, such as `closed_workspace`, listed under `code` in `errors.json`. */
+  readonly detail: string;
+  readonly action: DataFogErrorAction;
   readonly reason?: string;
   readonly path?: string;
   readonly findingIndex?: number | null;

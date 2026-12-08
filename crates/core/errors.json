@@ -133,7 +133,8 @@
         "ownership_transferred",
         "import_closed",
         "import_requires_reopen",
-        "closed_owner"
+        "closed_owner",
+        "workspace_closed"
       ]
     },
     "vault.changed_elsewhere": {
@@ -151,7 +152,8 @@
       "details": [
         "resource_limit",
         "operation_in_progress",
-        "vault_busy"
+        "vault_busy",
+        "workspace_busy"
       ]
     },
     "vault.full": {
@@ -255,7 +257,8 @@
         "key_required",
         "resource_limit",
         "invalid_input",
-        "invalid_key_selector"
+        "invalid_key_selector",
+        "stale_review"
       ]
     },
     "internal.unexpected": {

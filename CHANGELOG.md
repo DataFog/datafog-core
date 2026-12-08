@@ -15,6 +15,10 @@ Earlier release notes are in [docs/releases](docs/releases/).
 - `PrivacyErrorCode::code()` maps each scanning and transformation failure to
   its catalog code.
 - `ModelError::catalog_code()` maps each model failure to its catalog code.
+- `Code::report()` builds the `code`, `detail`, `action`, and `message` fields
+  that bindings report for an error.
+- `@datafog/wasm` and `@datafog/node` ship the error catalog as
+  `errors.json`.
 
 ### Changed
 
@@ -22,6 +26,14 @@ Earlier release notes are in [docs/releases](docs/releases/).
   `CapacityLimit`, `RangeLimit`, or `ArithmeticLimit` instead of
   `ErrorCode::ResourceLimit`. All four still serialize as `resource_limit`, so
   binding output is unchanged.
+- Breaking: `DataFogError.code` in `@datafog/wasm` and `@datafog/node` is now a
+  catalog code, such as `vault.closed`. The previous code is now `detail`,
+  `action` says what resolves the error, and `message` is the catalog's default
+  message.
+- Binding `resource_limit` errors report `scan.input_too_large`, `vault.full`,
+  `internal.invalid_request`, or `internal.unexpected`, depending on the limit.
+- `BrowserWorkspaceError` from `@datafog/wasm/cnn/workspace` extends
+  `DataFogError`.
 
 ## [1.8.1] - 2026-12-07
 

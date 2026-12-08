@@ -1,6 +1,6 @@
-import type {Finding, ScanConfig, Workspace, WorkspaceHead, WorkspacePreview, WorkspaceFinding, PreparedWorkspaceChange, WorkspaceConversationInput, WorkspaceOperation} from '../index.js';
+import type {DataFogError, Finding, ScanConfig, Workspace, WorkspaceHead, WorkspacePreview, WorkspaceFinding, PreparedWorkspaceChange, WorkspaceConversationInput, WorkspaceOperation} from '../index.js';
 
-export class BrowserWorkspaceError extends Error {readonly code: string;}
+export class BrowserWorkspaceError extends DataFogError {}
 export interface BrowserWorkspaceReview {
   preview(): WorkspacePreview;
   previews(): readonly WorkspacePreview[];

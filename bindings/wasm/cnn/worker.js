@@ -6,10 +6,10 @@ let ready = false;
 function safeError(error) {
   try {
     const parsed = JSON.parse(typeof error === "string" ? error : "");
-    if (typeof parsed.code === "string" && typeof parsed.reason === "string")
-      return { code: parsed.code, reason: parsed.reason, path: parsed.path, message: "embedded CNN operation failed" };
+    if (typeof parsed.code === "string" && typeof parsed.detail === "string" && typeof parsed.reason === "string")
+      return { code: parsed.code, detail: parsed.detail, reason: parsed.reason, path: parsed.path };
   } catch { /* Never return source text or unsanitized runtime details. */ }
-  return { code: "model_inference_failed", reason: "operation_failed", path: "/cnn", message: "embedded CNN operation failed" };
+  return { detail: "model_inference_failed", reason: "operation_failed", path: "/cnn" };
 }
 self.onmessage = async ({data}) => {
   const {id, operation} = data;
