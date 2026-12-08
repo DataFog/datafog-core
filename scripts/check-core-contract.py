@@ -69,7 +69,7 @@ def validate(root=ROOT, manifest=None):
     version = re.search(r"pub const WORKSPACE_CONTRACT_VERSION: u32 = (\d+);", source)
     same(int(version[1]) if version else None, manifest["workspaceContractVersion"], "Rust workspace identifier")
     errors = source.split("impl ErrorCode {", 1)[1].split("\n}", 1)[0]
-    same(sorted(re.findall(r'Self::\w+ => "(\w+)"', errors)), manifest["workspaceErrorCodes"], "workspace error codes")
+    same(sorted(re.findall(r'Self::\w+ =>\s*\{?\s*"(\w+)"', errors)), manifest["workspaceErrorCodes"], "workspace error codes")
     for sdk, entry in {**manifest["bindings"], **manifest.get("integrationBindings", {})}.items():
         runtime = (root / entry["runtime"]).read_text(encoding="utf-8")
         declarations = (root / entry["declarations"]).read_text(encoding="utf-8")
