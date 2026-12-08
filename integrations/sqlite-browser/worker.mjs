@@ -1,7 +1,7 @@
 import initialize from './vendor/sqlite3.mjs';
 import {makeEnvelope, unlockEnvelope, envelopeStore, encryptArchive, sealState} from './credentials.mjs';
 let db, sqlite, vaultId, databaseKey, maxPayload, queue = Promise.resolve();
-const errorCodes = new Set(['invalid_credentials', 'invalid_identity', 'resource_limit', 'occupied_destination', 'not_found', 'storage_unavailable', 'unsupported_cipher', 'binding_mismatch', 'unsupported_schema', 'already_open', 'owner_closed', 'invalid_operation', 'NotFound', 'conflict', 'request_reused', 'outcome_unknown', 'credential_storage_failed']);
+const errorCodes = new Set(['invalid_credentials', 'invalid_identity', 'resource_limit', 'occupied_destination', 'not_found', 'storage_unavailable', 'unsupported_cipher', 'binding_mismatch', 'unsupported_schema', 'already_open', 'owner_closed', 'invalid_operation', 'vault_conflict', 'operation_reused', 'outcome_unknown', 'credential_storage_failed']);
 const error = code => Object.assign(new Error(code), {code});
 const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
 const one = (sql, bind = []) => db.exec({sql, bind, rowMode: 'object', returnValue: 'resultRows'})[0];
@@ -61,7 +61,7 @@ const methods = {
     const size = one('SELECT length(payload) AS payload, length(metadata) AS metadata FROM records WHERE id=?', [hex(id)]);
     if (size && (size.payload > maxPayload || size.metadata !== 88)) throw error('resource_limit');
     const row = one('SELECT * FROM records WHERE id=?', [hex(id)]);
-    if (!row) throw error('NotFound');
+    if (!row) throw error('not_found');
     return {revision: BigInt(row.revision), metadata: row.metadata, payload: row.payload};
   },
   save({id, metadata, payload, expectedRevision, expectedVaultRevision, requestId}) {
@@ -69,8 +69,8 @@ const methods = {
     return transaction(() => {
       const current = revision(), row = one('SELECT revision FROM records WHERE id=?', [hex(id)]);
       if (!row && one('SELECT count(*) AS count FROM records').count >= 64) throw error('resource_limit');
-      if (current !== expectedVaultRevision || BigInt(row?.revision || '0') !== expectedRevision) throw error('conflict');
-      if (one('SELECT id FROM records WHERE request=?', [hex(requestId)])) throw error('request_reused');
+      if (current !== expectedVaultRevision || BigInt(row?.revision || '0') !== expectedRevision) throw error('vault_conflict');
+      if (one('SELECT id FROM records WHERE request=?', [hex(requestId)])) throw error('operation_reused');
       const next = current + 1n;
       db.exec({sql: 'INSERT INTO records VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision, metadata=excluded.metadata, payload=excluded.payload, request=excluded.request',
         bind: [hex(id), (expectedRevision + 1n).toString(), metadata, payload, hex(requestId)]});
@@ -102,7 +102,7 @@ self.onmessage = ({data}) => {
       const result = await methods[data.method](data.args);
       self.postMessage({id: data.id, result});
     } catch (failure) {
-      self.postMessage({id: data.id, error: {code: errorCodes.has(failure?.code) ? failure.code : 'storage_failed'}});
+      self.postMessage({id: data.id, error: {detail: errorCodes.has(failure?.code) ? failure.code : 'storage_failed'}});
     }
   });
 };

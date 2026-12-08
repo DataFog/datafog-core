@@ -1,11 +1,22 @@
+import catalog from './errors.js';
+
 const DOMAIN = new TextEncoder().encode('DFSQL001');
 const U64_MAX = (1n << 64n) - 1n;
 
+// Catalog code of each detail listed under exactly one code.
+const listed = new Map();
+for (const [code, {details}] of Object.entries(catalog.errors)) {
+  for (const detail of details) listed.set(detail, listed.has(detail) ? undefined : code);
+}
+const adapterCodes = {resource_limit: 'vault.full'};
+
 export class WorkspaceVaultError extends Error {
-  constructor(code, requestId) {
-    super(`Core–SQLite integration: ${code}`);
+  constructor(detail, requestId) {
+    const code = adapterCodes[detail] ?? listed.get(detail) ?? 'internal.unexpected';
+    const {action, message} = catalog.errors[code];
+    super(message);
     this.name = 'WorkspaceVaultError';
-    this.code = code;
+    this.code = code; this.detail = detail; this.action = action;
     if (requestId instanceof Uint8Array && requestId.length === 16) this.requestId = requestId.slice();
   }
 }
