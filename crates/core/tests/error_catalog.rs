@@ -1,0 +1,108 @@
+use serde_json::{Map, Value};
+use std::collections::BTreeSet;
+
+const CATALOG: &str = include_str!("../errors.json");
+const ACTIONS: [&str; 7] = [
+    "retry",
+    "reload",
+    "change_settings",
+    "edit_text",
+    "update",
+    "report_issue",
+    "none",
+];
+const CATEGORIES: [&str; 8] = [
+    "scan",
+    "model",
+    "review",
+    "placeholder",
+    "token",
+    "key",
+    "vault",
+    "internal",
+];
+
+fn catalog() -> Map<String, Value> {
+    match serde_json::from_str(CATALOG).expect("errors.json is valid JSON") {
+        Value::Object(catalog) => catalog,
+        _ => panic!("errors.json is an object"),
+    }
+}
+
+fn keys(object: &Map<String, Value>) -> BTreeSet<&str> {
+    object.keys().map(String::as_str).collect()
+}
+
+fn snake_case(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('_')
+        && !name.ends_with('_')
+        && !name.contains("__")
+        && name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+}
+
+// Messages are fixed, content-free sentences, so they never interpolate input.
+fn sentence(text: &str) -> bool {
+    text.starts_with(|c: char| c.is_ascii_uppercase())
+        && text.ends_with('.')
+        && !text.contains(['{', '}', '\n'])
+}
+
+#[test]
+fn catalog_has_report_actions_and_errors() {
+    let catalog = catalog();
+    assert_eq!(
+        keys(&catalog),
+        BTreeSet::from(["actions", "errors", "report"])
+    );
+    let email = catalog["report"]["email"].as_str().expect("report.email");
+    assert!(email.contains('@') && !email.contains(char::is_whitespace));
+}
+
+#[test]
+fn every_action_has_a_line() {
+    let catalog = catalog();
+    let actions = catalog["actions"].as_object().expect("actions object");
+    assert_eq!(keys(actions), BTreeSet::from(ACTIONS));
+    for (action, line) in actions {
+        let line = line.as_str().expect("action line is a string");
+        match action.as_str() {
+            "none" => assert_eq!(line, ""),
+            // The report address is stored once and substituted by tools.
+            "report_issue" => {
+                assert_eq!(line.matches("{email}").count(), 1);
+                assert!(sentence(&line.replace("{email}", "help")));
+            }
+            _ => assert!(sentence(line), "{action}: {line}"),
+        }
+    }
+}
+
+#[test]
+fn every_error_is_well_formed() {
+    let catalog = catalog();
+    let errors = catalog["errors"].as_object().expect("errors object");
+    assert!(errors.contains_key("internal.unexpected"));
+    for (code, entry) in errors {
+        let (category, name) = code.split_once('.').expect("category.name");
+        assert!(CATEGORIES.contains(&category), "{code}");
+        assert!(snake_case(name), "{code}");
+        let entry = entry.as_object().expect("error entry object");
+        assert_eq!(
+            keys(entry),
+            BTreeSet::from(["action", "details", "message"]),
+            "{code}"
+        );
+        let action = entry["action"].as_str().expect("action string");
+        assert!(ACTIONS.contains(&action), "{code}: {action}");
+        let message = entry["message"].as_str().expect("message string");
+        assert!(sentence(message), "{code}: {message}");
+        let details = entry["details"].as_array().expect("details array");
+        let mut seen = BTreeSet::new();
+        for detail in details {
+            let detail = detail.as_str().expect("detail string");
+            assert!(snake_case(detail), "{code}: {detail}");
+            assert!(seen.insert(detail), "{code}: duplicate {detail}");
+        }
+    }
+}
