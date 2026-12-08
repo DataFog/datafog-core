@@ -34,6 +34,17 @@ Earlier release notes are in [docs/releases](docs/releases/).
   `internal.invalid_request`, or `internal.unexpected`, depending on the limit.
 - `BrowserWorkspaceError` from `@datafog/wasm/cnn/workspace` extends
   `DataFogError`.
+- Breaking: `code` on `datafog_core` exceptions is now a catalog code, such as
+  `vault.closed`. The previous code is now `detail`, `action` says what
+  resolves the error, and `str(error)` is the catalog's default message.
+- Binding failures that raised plain `RuntimeError`, such as result
+  serialization failures, now raise `DataFogInternalError` with the
+  `internal.unexpected` code.
+
+### Removed
+
+- Breaking for Rust callers: `workspace::ErrorCode::ResourceLimit`. Use
+  `InputLimit`, `CapacityLimit`, `RangeLimit`, or `ArithmeticLimit`.
 
 ## [1.8.1] - 2026-12-07
 

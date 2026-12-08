@@ -22,7 +22,7 @@ def verify_backup_operation_fields():
                 assert workspace.send_intent_status(item["intent"]) == item["status"]
                 if item["status"] == "pending":
                     try: workspace.restore_in_conversation("plain", logical_id)
-                    except DataFogWorkspaceError as error: assert error.code == "conversation_pending"
+                    except DataFogWorkspaceError as error: assert error.detail == "conversation_pending"
                     else: raise AssertionError("pending conversation accepted plain response")
                 else:
                     for alias in (gold["aliases"][0], gold["aliases"][-1]):
@@ -46,7 +46,7 @@ def verify_backup_operation_fields():
         try:
             Workspace.open_bundle(bytes.fromhex(vector["bundleHex"])).close()
         except DataFogWorkspaceError as error:
-            assert error.code == vector["code"] == str(error)
+            assert error.detail == vector["code"]
             assert error.finding_index is None and error.input_index is None
             assert not error.marker_issues and not error.review_conflicts
         else:

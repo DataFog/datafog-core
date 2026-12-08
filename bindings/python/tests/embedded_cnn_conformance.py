@@ -108,7 +108,7 @@ def verify_input_limits() -> None:
     try:
         detector.scan_model("a" * 65_537)
     except DataFogModelError as error:
-        assert error.code == "model_resource_exhausted"
+        assert error.detail == "model_resource_exhausted"
     else:
         raise AssertionError("oversized input was accepted")
 

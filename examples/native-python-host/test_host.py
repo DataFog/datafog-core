@@ -42,7 +42,7 @@ def worker(pipe, path, scope, key, request_id, text, barrier=False, fault=None, 
                     plans=[workspace.prepare(text,[finding(text)],os.urandom(16)) for _ in range(32)]
                     try: workspace.prepare(text,[finding(text)],os.urandom(16))
                     except DataFogWorkspaceError as error:
-                        if error.code!="resource_limit":raise
+                        if error.detail!="resource_limit":raise
                     else: raise HostError("unbounded_plans")
                     change=plans[0];parent=change.expected_head();saved=change.candidate_head()
                     store.compare_and_save(change.export_candidate_bundle(),parent,saved)
@@ -50,7 +50,7 @@ def worker(pipe, path, scope, key, request_id, text, barrier=False, fault=None, 
                     for old in plans:
                         try:old.preview()
                         except DataFogWorkspaceError as error:
-                            if error.code!="inactive_plan":raise
+                            if error.detail!="inactive_plan":raise
                         else:raise HostError("stale_plan_survived")
             pipe.send({"status":"pressure_passed","maximumLive":32,"cycles":16,"released":False})
             return
@@ -58,7 +58,7 @@ def worker(pipe, path, scope, key, request_id, text, barrier=False, fault=None, 
             approved=True,cancelled=lambda:cancelled,checkpoint=checkpoint,fault=fault)
         pipe.send({"status":"saved","request":request_id.hex(),"released":True,"text":result["text"]})
     except (HostError,DataFogWorkspaceError) as error:
-        pipe.send({"status":error.code,"request":request_id.hex(),"released":False})
+        pipe.send({"status":error.code if isinstance(error,HostError) else error.detail,"request":request_id.hex(),"released":False})
     finally: pipe.close()
 
 
@@ -79,8 +79,9 @@ class HostTests(unittest.TestCase):
         self.tmp.cleanup()
     def error(self,code,operation):
         with self.assertRaises((HostError,DataFogWorkspaceError)) as caught: operation()
-        self.assertEqual(caught.exception.code,code)
-        self.assertEqual(str(caught.exception),code)
+        error=caught.exception
+        if isinstance(error,HostError): self.assertEqual((error.code,str(error)),(code,code))
+        else: self.assertEqual(error.detail,code)
     def run_request(self,text="Ada Example",**kwargs):
         self.context=RequestContext(self.scope,os.urandom(16))
         return prepare_and_handoff(self.store,self.context,text,[finding(text)],approved=True,**kwargs)

@@ -10,8 +10,8 @@ mod stream;
 create_exception!(datafog_core, DataFogWorkspaceError, PyValueError);
 
 fn json_object(py: Python<'_>, value: &impl serde::Serialize) -> PyResult<Py<PyAny>> {
-    let value = serde_json::to_value(value)
-        .map_err(|_| PyRuntimeError::new_err("workspace result serialization failed"))?;
+    let value =
+        serde_json::to_value(value).map_err(|_| internal_error(py, "serialization_failed"))?;
     json_value(py, value)
 }
 fn json_value(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
@@ -26,9 +26,7 @@ fn json_value(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
             } else if let Some(value) = value.as_f64() {
                 Ok(value.into_pyobject(py)?.into_any().unbind())
             } else {
-                Err(PyRuntimeError::new_err(
-                    "workspace result number is invalid",
-                ))
+                Err(internal_error(py, "serialization_failed"))
             }
         }
         Value::String(value) => Ok(pyo3::types::PyString::new(py, &value).into_any().unbind()),
@@ -53,16 +51,14 @@ fn issue_value(issue: &w::MarkerIssue) -> Value {
         "codepointRange":issue.codepoint_range,"utf16Range":issue.utf16_range})
 }
 fn workspace_error(py: Python<'_>, error: w::WorkspaceError) -> PyErr {
-    workspace_exception(
-        py,
-        PyErr::new::<DataFogWorkspaceError, _>(error.code.as_str()),
-        error,
-    )
+    let exception =
+        catalog_error::<DataFogWorkspaceError>(py, error.code.code(), error.code.as_str());
+    workspace_exception(py, exception, error)
 }
+/// Attach a workspace failure's location fields to a catalog exception.
 fn workspace_exception(py: Python<'_>, exception: PyErr, error: w::WorkspaceError) -> PyErr {
     let attach = || -> PyResult<()> {
         let value = exception.value(py);
-        value.setattr("code", error.code.as_str())?;
         value.setattr("finding_index", error.finding_index)?;
         value.setattr("input_index", error.input_index)?;
         value.setattr(
@@ -209,7 +205,7 @@ impl WorkspaceFinding {
         needs_review: bool,
     ) -> PyResult<Self> {
         if matched_text.len() > w::MAX_SOURCE_BYTES {
-            return Err(failure(py, w::ErrorCode::ResourceLimit));
+            return Err(failure(py, w::ErrorCode::InputLimit));
         }
         Ok(Self {
             inner: w::WorkspaceFinding {
@@ -287,7 +283,7 @@ fn finding_bytes(f: &w::WorkspaceFinding) -> usize {
 }
 fn material_limit(py: Python<'_>, bytes: usize) -> PyResult<()> {
     if bytes > w::MAX_BUNDLE_BYTES {
-        Err(failure(py, w::ErrorCode::ResourceLimit))
+        Err(failure(py, w::ErrorCode::InputLimit))
     } else {
         Ok(())
     }
@@ -297,7 +293,7 @@ fn findings(
     items: Vec<Py<WorkspaceFinding>>,
 ) -> PyResult<Vec<w::WorkspaceFinding>> {
     if items.len() > w::MAX_FINDINGS {
-        return Err(failure(py, w::ErrorCode::ResourceLimit));
+        return Err(failure(py, w::ErrorCode::InputLimit));
     }
     let mut bytes = 0usize;
     for item in &items {
@@ -323,7 +319,7 @@ impl WorkspaceInput {
     #[new]
     fn new(py: Python<'_>, text: String, findings: Vec<Py<WorkspaceFinding>>) -> PyResult<Self> {
         if text.len() > w::MAX_SOURCE_BYTES {
-            return Err(failure(py, w::ErrorCode::ResourceLimit));
+            return Err(failure(py, w::ErrorCode::InputLimit));
         }
         Ok(Self {
             text,
@@ -337,7 +333,7 @@ fn workspace_inputs(
     inputs: Vec<Py<WorkspaceInput>>,
 ) -> PyResult<Vec<WorkspaceInput>> {
     if inputs.len() > w::MAX_INPUTS {
-        return Err(failure(py, w::ErrorCode::ResourceLimit));
+        return Err(failure(py, w::ErrorCode::InputLimit));
     }
     let mut bytes = 0usize;
     for item in &inputs {
@@ -443,7 +439,7 @@ impl WorkspaceReviewInput {
                 .saturating_add(corrections.len())
                 > w::MAX_FINDINGS
         {
-            return Err(failure(py, w::ErrorCode::ResourceLimit));
+            return Err(failure(py, w::ErrorCode::InputLimit));
         }
         let mut bytes = text.len();
         for item in scanner.iter().chain(&user) {
@@ -483,7 +479,7 @@ impl NativeError {
     fn into_python(self, py: Python<'_>) -> PyErr {
         match self {
             Self::Core(error) => workspace_error(py, error),
-            Self::Unavailable => PyRuntimeError::new_err("workspace handle is unavailable"),
+            Self::Unavailable => internal_error(py, "internal_error"),
         }
     }
 }
@@ -962,7 +958,7 @@ impl Workspace {
         operation_id: &[u8],
     ) -> PyResult<WorkspacePreparedChange> {
         if inputs.len() > w::MAX_INPUTS {
-            return Err(failure(py, w::ErrorCode::ResourceLimit));
+            return Err(failure(py, w::ErrorCode::InputLimit));
         }
         let mut bytes = 0usize;
         for item in &inputs {
@@ -1001,7 +997,7 @@ impl Workspace {
         operation_id: &[u8],
     ) -> PyResult<WorkspacePreparedChange> {
         if codes.len() > w::MAX_ENTRIES {
-            return Err(failure(py, w::ErrorCode::ResourceLimit));
+            return Err(failure(py, w::ErrorCode::InputLimit));
         }
         let mut owned = Vec::with_capacity(codes.len());
         let mut bytes = 0usize;
@@ -1009,7 +1005,7 @@ impl Workspace {
             let code: String = code.extract()?;
             bytes = bytes.saturating_add(code.len());
             if bytes > w::MAX_BUNDLE_BYTES {
-                return Err(failure(py, w::ErrorCode::ResourceLimit));
+                return Err(failure(py, w::ErrorCode::InputLimit));
             }
             owned.push(code);
         }
@@ -1189,7 +1185,7 @@ fn policy_edits(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<w::PolicyE
     let rules = rules.cast::<PyList>().map_err(|_| invalid())?;
     let choices = choices.cast::<PyList>().map_err(|_| invalid())?;
     if rules.len().saturating_add(choices.len()) > w::MAX_POLICY_EDITS {
-        return Err(failure(py, w::ErrorCode::ResourceLimit));
+        return Err(failure(py, w::ErrorCode::InputLimit));
     }
     let mut budget = 0usize;
     let mut rows = |items: &Bound<'_, PyList>, fields: &[&str]| -> PyResult<Vec<Value>> {
@@ -1208,7 +1204,7 @@ fn policy_edits(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<w::PolicyE
                     let text = value.extract::<String>().map_err(|_| invalid())?;
                     budget = budget.saturating_add(text.len().saturating_mul(6).saturating_add(64));
                     if budget > w::MAX_BUNDLE_BYTES {
-                        return Err(failure(py, w::ErrorCode::ResourceLimit));
+                        return Err(failure(py, w::ErrorCode::InputLimit));
                     }
                     Value::String(text)
                 };
@@ -1246,7 +1242,7 @@ impl Workspace {
             }
             *registry = active;
             if registry.len() >= MAX_LIVE_PLANS {
-                return Err(core_error(w::ErrorCode::ResourceLimit).into());
+                return Err(core_error(w::ErrorCode::RangeLimit).into());
             }
             let inner = std::sync::Arc::new(std::sync::Mutex::new(make()?));
             registry.push(std::sync::Arc::downgrade(&inner));

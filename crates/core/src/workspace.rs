@@ -91,9 +91,6 @@ pub enum ErrorCode {
     RangeLimit,
     /// A counter overflowed or memory couldn't be allocated.
     ArithmeticLimit,
-    /// Not yet classified; only the bindings still raise it, until they move
-    /// to the specific limits above.
-    ResourceLimit,
     InvalidOperation,
     OperationReused,
     InvalidConversation,
@@ -103,7 +100,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 22] = [
         Self::ClosedWorkspace,
         Self::InactivePlan,
         Self::WorkspaceConflict,
@@ -120,7 +117,6 @@ impl ErrorCode {
         Self::CapacityLimit,
         Self::RangeLimit,
         Self::ArithmeticLimit,
-        Self::ResourceLimit,
         Self::InvalidOperation,
         Self::OperationReused,
         Self::InvalidConversation,
@@ -143,11 +139,9 @@ impl ErrorCode {
             Self::InvalidSnapshot => "invalid_snapshot",
             Self::InvalidId => "invalid_operation_id",
             Self::InvalidPolicy => "invalid_policy",
-            Self::InputLimit
-            | Self::CapacityLimit
-            | Self::RangeLimit
-            | Self::ArithmeticLimit
-            | Self::ResourceLimit => "resource_limit",
+            Self::InputLimit | Self::CapacityLimit | Self::RangeLimit | Self::ArithmeticLimit => {
+                "resource_limit"
+            }
             Self::InvalidOperation => "invalid_operation",
             Self::OperationReused => "operation_reused",
             Self::InvalidConversation => "invalid_conversation",
@@ -168,7 +162,7 @@ impl ErrorCode {
             Self::InvalidPolicy => Code::ScanInvalidSettings,
             Self::InputLimit => Code::ScanInputTooLarge,
             Self::CapacityLimit => Code::VaultFull,
-            Self::ArithmeticLimit | Self::ResourceLimit => Code::InternalUnexpected,
+            Self::ArithmeticLimit => Code::InternalUnexpected,
             Self::InactivePlan
             | Self::InvalidFinding
             | Self::InvalidEncoding

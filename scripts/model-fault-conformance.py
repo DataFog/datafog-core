@@ -66,7 +66,7 @@ def reject(call, code):
     try:
         call()
     except (DataFogModelError, DataFogConfigurationError) as error:
-        assert error.code == code, (error.code, code)
+        assert error.detail == code, (error.detail, code)
         assert config["bundle"] not in str(error) and "private@example.test" not in str(error)
     else:
         raise AssertionError(f"expected {code}; operation returned successful protection")

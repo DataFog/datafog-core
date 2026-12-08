@@ -88,7 +88,7 @@ impl Registry {
         self.0.retain(|value| value.strong_count() != 0);
         self.0
             .try_reserve(1)
-            .map_err(|_| core_error(w::ErrorCode::ResourceLimit))?;
+            .map_err(|_| core_error(w::ErrorCode::ArithmeticLimit))?;
         let cell = Arc::new(Mutex::new(Adapter { inner, encoding }));
         self.0.push(Arc::downgrade(&cell));
         Ok(cell)
@@ -183,13 +183,15 @@ fn finish(py: Python<'_>, result: CallResult) -> PyResult<Py<PyAny>> {
             Ok(result.into_any().unbind())
         }
         Err(CallError::Core(value)) => Err(workspace_error(py, value)),
-        Err(CallError::Unavailable) => {
-            Err(PyRuntimeError::new_err("workspace stream is unavailable"))
-        }
+        Err(CallError::Unavailable) => Err(internal_error(py, "internal_error")),
         Err(CallError::Stream(value)) => {
             let error = workspace_exception(
                 py,
-                PyErr::new::<DataFogWorkspaceStreamError, _>(value.error.code.as_str()),
+                catalog_error::<DataFogWorkspaceStreamError>(
+                    py,
+                    value.error.code.code(),
+                    value.error.code.as_str(),
+                ),
                 *value.error,
             );
             let attached = (|| -> PyResult<()> {

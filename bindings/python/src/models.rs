@@ -5,29 +5,23 @@ use std::sync::Arc;
 create_exception!(datafog_core, DataFogModelError, PyRuntimeError);
 
 pub(super) fn model_error(py: Python<'_>, error: models::ModelError) -> PyErr {
+    let code = error.catalog_code();
     let exception = if error.code == "invalid_configuration" {
-        PyErr::new::<DataFogConfigurationError, _>(error.to_string())
+        catalog_error::<DataFogConfigurationError>(py, code, &error.code)
     } else {
-        PyErr::new::<DataFogModelError, _>(error.to_string())
+        catalog_error::<DataFogModelError>(py, code, &error.code)
     };
-    let value = exception.value(py);
     // Attribute failures are surfaced rather than discarding fallible results.
-    let attach = || -> PyResult<()> {
-        value.setattr("code", error.code)?;
+    with_attributes(py, exception, |value| {
         value.setattr("reason", error.reason)?;
         value.setattr("path", error.path)?;
-        value.setattr("finding_index", error.finding_index)?;
-        Ok(())
-    };
-    match attach() {
-        Ok(()) => exception,
-        Err(error) => error,
-    }
+        value.setattr("finding_index", error.finding_index)
+    })
 }
 
 pub(super) fn json_object(py: Python<'_>, value: &impl serde::Serialize) -> PyResult<Py<PyAny>> {
-    let json = serde_json::to_string(value)
-        .map_err(|_| internal_error(py, "model metadata serialization failed"))?;
+    let json =
+        serde_json::to_string(value).map_err(|_| internal_error(py, "serialization_failed"))?;
     Ok(py.import("json")?.call_method1("loads", (json,))?.unbind())
 }
 

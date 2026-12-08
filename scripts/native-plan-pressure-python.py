@@ -23,8 +23,9 @@ def operation(worker,cycle,handle,phase,slot):return {"id":bytes([250,worker,cyc
 def failure(action,code):
     try:action()
     except (api.DataFogWorkspaceError,HostError) as error:
-        assert error.code==code and str(error)==code
-        return error.code
+        observed=error.code if isinstance(error,HostError) else error.detail
+        assert observed==code
+        return observed
     else:raise AssertionError("required native plan failure missing")
 
 def source_text(config):

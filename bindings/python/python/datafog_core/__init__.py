@@ -102,8 +102,10 @@ def panic_probe() -> None:
         DeprecationWarning,
         stacklevel=2,
     )
-    error = DataFogInternalError("panic_probe is a deprecated test helper")
-    error.code = "internal_error"
+    error = DataFogInternalError("An unexpected error has occurred.")
+    error.code = "internal.unexpected"
+    error.detail = "internal_error"
+    error.action = "report_issue"
     error.reason = None
     error.path = None
     error.finding_index = None
