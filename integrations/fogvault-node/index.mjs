@@ -13,7 +13,7 @@ const abandoned=new FinalizationRegistry(({owner,handle,method})=>{
 const internal=Symbol('Core FogVault owner construction');
 const MAX=16*1024*1024;
 // Catalog codes for failures this layer raises; native failures carry their own.
-const adapterCodes={resource_limit:'scan.input_too_large',invalid_configuration:'scan.invalid_settings',native_error:'internal.unexpected'};
+const adapterCodes={resource_limit:'vault.full',invalid_configuration:'scan.invalid_settings',native_error:'internal.unexpected'};
 export class DataFogVaultError extends Error {
   constructor(detail, context={}) {
     const code=catalog.errors[context.code]?context.code:adapterCodes[detail]??'internal.invalid_request',entry=catalog.errors[code];
