@@ -131,7 +131,11 @@ fn stream_error(failure: workspace::StreamFailure) -> Error {
         .iter()
         .map(marker_issue_value)
         .collect();
-    Error::new(Status::GenericFailure, json!({"code":failure.error.code.as_str(),"message":failure.error.code.as_str(),"findingIndex":failure.error.finding_index,"inputIndex":failure.error.input_index,"markerIssues":issues,"reviewConflicts":failure.error.review_conflicts,"delivered":Progress::from(failure.delivered),"complete":false}).to_string())
+    crate::js_error(
+        failure.error.code.code(),
+        failure.error.code.as_str(),
+        json!({"findingIndex":failure.error.finding_index,"inputIndex":failure.error.input_index,"markerIssues":issues,"reviewConflicts":failure.error.review_conflicts,"delivered":Progress::from(failure.delivered),"complete":false}),
+    )
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

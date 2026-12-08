@@ -1,5 +1,5 @@
 use napi::bindgen_prelude::{Buffer, FromNapiValue};
-use napi::{Env, Error, Status, sys};
+use napi::{Env, sys};
 use std::ptr;
 
 /// Use JavaScript-owned storage so worker teardown cannot strand an external
@@ -17,9 +17,10 @@ pub(crate) fn copied_output_buffer(env: &Env, bytes: &[u8]) -> napi::Result<Buff
         )
     };
     if status != sys::Status::napi_ok {
-        return Err(Error::new(
-            Status::from(status),
-            "Failed to copy output into a JavaScript-owned Buffer",
+        return Err(crate::js_error(
+            crate::Code::InternalUnexpected,
+            "internal_error",
+            serde_json::json!({}),
         ));
     }
     // This value is a Buffer in the callback's live environment. Retaining its

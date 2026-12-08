@@ -6,7 +6,7 @@ use datafog_core::workspace::{
     WorkspaceInput,
 };
 use napi::bindgen_prelude::Buffer;
-use napi::{Env, Error, Status};
+use napi::{Env, Error};
 use napi_derive::napi;
 use serde::Deserialize;
 use serde_json::json;
@@ -37,7 +37,11 @@ fn marker_issue_value(issue: &workspace::MarkerIssue) -> serde_json::Value {
 }
 fn from_error(error: WorkspaceError) -> Error {
     let issues: Vec<_> = error.marker_issues.iter().map(marker_issue_value).collect();
-    Error::new(Status::GenericFailure, json!({ "code": error.code.as_str(), "message": error.code.as_str(), "findingIndex": error.finding_index, "inputIndex": error.input_index, "markerIssues": issues, "reviewConflicts": error.review_conflicts }).to_string())
+    crate::js_error(
+        error.code.code(),
+        error.code.as_str(),
+        json!({ "findingIndex": error.finding_index, "inputIndex": error.input_index, "markerIssues": issues, "reviewConflicts": error.review_conflicts }),
+    )
 }
 fn id(bytes: &[u8]) -> Result<workspace::PublicId, Error> {
     bytes.try_into().map_err(|_| failure(ErrorCode::InvalidId))
