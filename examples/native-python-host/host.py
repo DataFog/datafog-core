@@ -266,7 +266,7 @@ def restore_text_chunks(store: EncryptedStore, expected: RequestContext, transpo
                 # Once the final event is acknowledged, completion is already observable.
                 return {"accepted": accepted, "complete": True}
     except DataFogWorkspaceError as error:
-        raise HostStreamFailure(error.code, accepted,
+        raise HostStreamFailure(error.detail, accepted,
             core_delivered=getattr(error,"delivered",None),
             marker_issues=error.marker_issues) from None
     except HostStreamFailure:

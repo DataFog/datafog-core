@@ -107,7 +107,7 @@ def typed_failure(error: DataFogWorkspaceError) -> tuple[str, int | None, int | 
     if isinstance(error, DataFogWorkspaceStreamError):
         prior_bytes = error.delivered["bytes"]
         assert error.complete is False
-    return error.code, error.input_index, prior_bytes  # No raw provider message.
+    return error.detail, error.input_index, prior_bytes  # No raw provider message.
 
 
 def typed_reads(workspace: Workspace) -> tuple[int, bool, str]:

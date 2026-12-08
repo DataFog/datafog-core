@@ -193,7 +193,7 @@ class ToolEnvelopeTests(unittest.TestCase):
         before = copy.deepcopy(invalid)
         with self.assertRaises(DataFogWorkspaceError) as caught:
             self.strict(item, invalid)
-        self.assertEqual(caught.exception.code, "invalid_marker")
+        self.assertEqual(caught.exception.detail, "invalid_marker")
         self.assertFalse(hasattr(caught.exception, "text"))
         self.assertEqual(invalid, before)
         # A trusted request route is NOT an issuance ledger. The existing strict
