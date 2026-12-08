@@ -88,7 +88,7 @@ impl Registry {
         self.0.retain(|value| value.strong_count() != 0);
         self.0
             .try_reserve(1)
-            .map_err(|_| core_error(w::ErrorCode::ResourceLimit))?;
+            .map_err(|_| core_error(w::ErrorCode::ArithmeticLimit))?;
         let cell = Arc::new(Mutex::new(Adapter { inner, encoding }));
         self.0.push(Arc::downgrade(&cell));
         Ok(cell)

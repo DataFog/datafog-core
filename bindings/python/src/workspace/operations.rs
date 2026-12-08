@@ -76,7 +76,7 @@ pub(super) fn counts(value: w::OperationCounts) -> Value {
 
 // Bounds stay Core-owned; reject Python coercion before entering the native call.
 pub(super) fn page_index(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<usize> {
-    let invalid = || failure(py, w::ErrorCode::ResourceLimit);
+    let invalid = || failure(py, w::ErrorCode::RangeLimit);
     if !value.is_exact_instance_of::<PyInt>() {
         return Err(invalid());
     }

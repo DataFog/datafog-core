@@ -205,7 +205,7 @@ impl WorkspaceFinding {
         needs_review: bool,
     ) -> PyResult<Self> {
         if matched_text.len() > w::MAX_SOURCE_BYTES {
-            return Err(failure(py, w::ErrorCode::ResourceLimit));
+            return Err(failure(py, w::ErrorCode::InputLimit));
         }
         Ok(Self {
             inner: w::WorkspaceFinding {
@@ -283,7 +283,7 @@ fn finding_bytes(f: &w::WorkspaceFinding) -> usize {
 }
 fn material_limit(py: Python<'_>, bytes: usize) -> PyResult<()> {
     if bytes > w::MAX_BUNDLE_BYTES {
-        Err(failure(py, w::ErrorCode::ResourceLimit))
+        Err(failure(py, w::ErrorCode::InputLimit))
     } else {
         Ok(())
     }
@@ -293,7 +293,7 @@ fn findings(
     items: Vec<Py<WorkspaceFinding>>,
 ) -> PyResult<Vec<w::WorkspaceFinding>> {
     if items.len() > w::MAX_FINDINGS {
-        return Err(failure(py, w::ErrorCode::ResourceLimit));
+        return Err(failure(py, w::ErrorCode::InputLimit));
     }
     let mut bytes = 0usize;
     for item in &items {
@@ -319,7 +319,7 @@ impl WorkspaceInput {
     #[new]
     fn new(py: Python<'_>, text: String, findings: Vec<Py<WorkspaceFinding>>) -> PyResult<Self> {
         if text.len() > w::MAX_SOURCE_BYTES {
-            return Err(failure(py, w::ErrorCode::ResourceLimit));
+            return Err(failure(py, w::ErrorCode::InputLimit));
         }
         Ok(Self {
             text,
@@ -333,7 +333,7 @@ fn workspace_inputs(
     inputs: Vec<Py<WorkspaceInput>>,
 ) -> PyResult<Vec<WorkspaceInput>> {
     if inputs.len() > w::MAX_INPUTS {
-        return Err(failure(py, w::ErrorCode::ResourceLimit));
+        return Err(failure(py, w::ErrorCode::InputLimit));
     }
     let mut bytes = 0usize;
     for item in &inputs {
@@ -439,7 +439,7 @@ impl WorkspaceReviewInput {
                 .saturating_add(corrections.len())
                 > w::MAX_FINDINGS
         {
-            return Err(failure(py, w::ErrorCode::ResourceLimit));
+            return Err(failure(py, w::ErrorCode::InputLimit));
         }
         let mut bytes = text.len();
         for item in scanner.iter().chain(&user) {
@@ -958,7 +958,7 @@ impl Workspace {
         operation_id: &[u8],
     ) -> PyResult<WorkspacePreparedChange> {
         if inputs.len() > w::MAX_INPUTS {
-            return Err(failure(py, w::ErrorCode::ResourceLimit));
+            return Err(failure(py, w::ErrorCode::InputLimit));
         }
         let mut bytes = 0usize;
         for item in &inputs {
@@ -997,7 +997,7 @@ impl Workspace {
         operation_id: &[u8],
     ) -> PyResult<WorkspacePreparedChange> {
         if codes.len() > w::MAX_ENTRIES {
-            return Err(failure(py, w::ErrorCode::ResourceLimit));
+            return Err(failure(py, w::ErrorCode::InputLimit));
         }
         let mut owned = Vec::with_capacity(codes.len());
         let mut bytes = 0usize;
@@ -1005,7 +1005,7 @@ impl Workspace {
             let code: String = code.extract()?;
             bytes = bytes.saturating_add(code.len());
             if bytes > w::MAX_BUNDLE_BYTES {
-                return Err(failure(py, w::ErrorCode::ResourceLimit));
+                return Err(failure(py, w::ErrorCode::InputLimit));
             }
             owned.push(code);
         }
@@ -1185,7 +1185,7 @@ fn policy_edits(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<w::PolicyE
     let rules = rules.cast::<PyList>().map_err(|_| invalid())?;
     let choices = choices.cast::<PyList>().map_err(|_| invalid())?;
     if rules.len().saturating_add(choices.len()) > w::MAX_POLICY_EDITS {
-        return Err(failure(py, w::ErrorCode::ResourceLimit));
+        return Err(failure(py, w::ErrorCode::InputLimit));
     }
     let mut budget = 0usize;
     let mut rows = |items: &Bound<'_, PyList>, fields: &[&str]| -> PyResult<Vec<Value>> {
@@ -1204,7 +1204,7 @@ fn policy_edits(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<w::PolicyE
                     let text = value.extract::<String>().map_err(|_| invalid())?;
                     budget = budget.saturating_add(text.len().saturating_mul(6).saturating_add(64));
                     if budget > w::MAX_BUNDLE_BYTES {
-                        return Err(failure(py, w::ErrorCode::ResourceLimit));
+                        return Err(failure(py, w::ErrorCode::InputLimit));
                     }
                     Value::String(text)
                 };
@@ -1242,7 +1242,7 @@ impl Workspace {
             }
             *registry = active;
             if registry.len() >= MAX_LIVE_PLANS {
-                return Err(core_error(w::ErrorCode::ResourceLimit).into());
+                return Err(core_error(w::ErrorCode::RangeLimit).into());
             }
             let inner = std::sync::Arc::new(std::sync::Mutex::new(make()?));
             registry.push(std::sync::Arc::downgrade(&inner));

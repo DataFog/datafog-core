@@ -100,7 +100,7 @@ pub(super) fn inputs(
         .cast_exact::<PyList>()
         .map_err(|_| failure(py, w::ErrorCode::InvalidBatch))?;
     if values.len() > w::MAX_INPUTS {
-        return Err(failure(py, w::ErrorCode::ResourceLimit));
+        return Err(failure(py, w::ErrorCode::InputLimit));
     }
     let mut result = Vec::with_capacity(values.len());
     let mut bytes = 0usize;
