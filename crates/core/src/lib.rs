@@ -1763,7 +1763,30 @@ pub enum PrivacyErrorCode {
 }
 
 impl PrivacyErrorCode {
-    /// Stable serialized value.
+    pub const ALL: [Self; 20] = [
+        Self::InvalidConfiguration,
+        Self::InvalidFinding,
+        Self::ReviewConflict,
+        Self::KeyProviderRequired,
+        Self::KeyNotFound,
+        Self::KeyAccessDenied,
+        Self::KeyProviderUnavailable,
+        Self::InvalidKeyMaterial,
+        Self::KeyProviderError,
+        Self::TokenProviderRequired,
+        Self::InvalidToken,
+        Self::UnsupportedTokenVersion,
+        Self::TokenNotFound,
+        Self::TokenExpired,
+        Self::TokenAccessDenied,
+        Self::InvalidTokenMaterial,
+        Self::TokenProviderUnavailable,
+        Self::TokenProviderError,
+        Self::UnsupportedStrategy,
+        Self::InternalError,
+    ];
+
+    /// Stable serialized value, reported as the error's `detail`.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::InvalidConfiguration => "invalid_configuration",
@@ -1786,6 +1809,33 @@ impl PrivacyErrorCode {
             Self::TokenProviderError => "token_provider_error",
             Self::UnsupportedStrategy => "unsupported_strategy",
             Self::InternalError => "internal_error",
+        }
+    }
+
+    /// Catalog code for this failure.
+    pub fn code(self) -> errors::Code {
+        use errors::Code;
+        match self {
+            Self::InvalidConfiguration => Code::ScanInvalidSettings,
+            Self::ReviewConflict => Code::ReviewOverlappingFindings,
+            Self::KeyNotFound
+            | Self::KeyAccessDenied
+            | Self::KeyProviderUnavailable
+            | Self::InvalidKeyMaterial
+            | Self::KeyProviderError => Code::KeyUnavailable,
+            Self::InvalidToken => Code::PlaceholderInvalid,
+            Self::UnsupportedTokenVersion => Code::PlaceholderUnsupportedVersion,
+            Self::TokenNotFound => Code::PlaceholderUnknown,
+            Self::TokenExpired => Code::TokenExpired,
+            Self::TokenAccessDenied
+            | Self::InvalidTokenMaterial
+            | Self::TokenProviderUnavailable
+            | Self::TokenProviderError => Code::TokenUnavailable,
+            Self::InvalidFinding
+            | Self::KeyProviderRequired
+            | Self::TokenProviderRequired
+            | Self::UnsupportedStrategy => Code::InternalInvalidRequest,
+            Self::InternalError => Code::InternalUnexpected,
         }
     }
 }

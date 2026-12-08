@@ -1,3 +1,4 @@
+use datafog_core::PrivacyErrorCode;
 use datafog_core::errors::{Action, Code, REPORT_EMAIL};
 use datafog_core::workspace::ErrorCode;
 use serde_json::{Map, Value};
@@ -127,23 +128,34 @@ fn rust_catalog_matches_errors_json() {
     }
 }
 
-#[test]
-fn every_workspace_detail_is_listed_under_its_code() {
+// Each (code, detail) pair a Rust error can report must be listed in errors.json.
+fn assert_listed(pairs: impl IntoIterator<Item = (Code, &'static str)>) {
     let catalog = catalog();
-    let unique: BTreeSet<_> = ErrorCode::ALL
-        .iter()
-        .map(|code| format!("{code:?}"))
-        .collect();
-    assert_eq!(unique.len(), ErrorCode::ALL.len());
-    for detail in ErrorCode::ALL {
-        let code = detail.code().as_str();
+    for (code, detail) in pairs {
+        let code = code.as_str();
         let details = catalog["errors"][code]["details"]
             .as_array()
             .expect("details array");
         assert!(
-            details.iter().any(|listed| listed == detail.as_str()),
-            "{code} is missing detail {}",
-            detail.as_str()
+            details.iter().any(|listed| listed == detail),
+            "{code} is missing detail {detail}"
         );
     }
+}
+
+fn unique<T: std::fmt::Debug>(variants: &[T]) -> usize {
+    let names: BTreeSet<_> = variants.iter().map(|v| format!("{v:?}")).collect();
+    names.len()
+}
+
+#[test]
+fn every_workspace_detail_is_listed_under_its_code() {
+    assert_eq!(unique(&ErrorCode::ALL), ErrorCode::ALL.len());
+    assert_listed(ErrorCode::ALL.map(|detail| (detail.code(), detail.as_str())));
+}
+
+#[test]
+fn every_scanning_detail_is_listed_under_its_code() {
+    assert_eq!(unique(&PrivacyErrorCode::ALL), PrivacyErrorCode::ALL.len());
+    assert_listed(PrivacyErrorCode::ALL.map(|detail| (detail.code(), detail.as_str())));
 }
