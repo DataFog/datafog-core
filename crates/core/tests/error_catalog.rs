@@ -230,3 +230,17 @@ fn model_errors_map_to_specific_codes() {
     );
     assert_eq!(code("unknown_failure", "failed"), Code::InternalUnexpected);
 }
+
+#[test]
+fn report_has_the_catalog_fields() {
+    let report = Code::VaultClosed.report("closed_workspace");
+    assert_eq!(
+        Value::Object(report),
+        serde_json::json!({
+            "code": "vault.closed",
+            "detail": "closed_workspace",
+            "action": "reload",
+            "message": "The vault is closed.",
+        })
+    );
+}
