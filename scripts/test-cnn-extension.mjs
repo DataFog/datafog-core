@@ -37,7 +37,7 @@ await writeFile(wasmFile,wasm);
 await writeFile(path.join(extension,"manifest.json"),JSON.stringify({manifest_version:3,name:"DataFog embedded CNN qualification",version:"0.0.0",background:{service_worker:"background.js"},content_security_policy:{extension_pages:"script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self'; worker-src 'self'"}}));
 await writeFile(path.join(extension,"background.js"),"chrome.runtime.onInstalled.addListener(() => {});\n");
 await writeFile(path.join(extension,"proof.html"),'<script type="module" src="proof.js"></script>');
-await writeFile(path.join(extension,"proof.js"),'import {CnnSession} from "./sdk/cnn/index.js"; import {CnnSession as CorruptSession} from "./corrupt-sdk/cnn/index.js"; window.proof={CnnSession,CorruptSession};');
+await writeFile(path.join(extension,"proof.js"),'import {CnnSession} from "./sdk/cnn/index.js"; import {CnnSession as CorruptSession} from "./corrupt-sdk/cnn/index.js"; import {init,transform} from "./sdk/index.js"; await init(); window.proof={CnnSession,CorruptSession,transform};');
 const fixtures=JSON.parse(await readFile(path.join(root,"crates/core/src/cnn/reference.json"),"utf8")).fixtures;
 const report={passed:false,tests:[],commit:execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim(),packageSha256:createHash("sha256").update(await readFile(path.join(output,packed.filename))).digest("hex"),modelSha256:createHash("sha256").update(weights).digest("hex"),externalRequests:[],timings:{}};
 let context;
@@ -63,6 +63,32 @@ try{
   for(const f of result.findings){assert.equal(Buffer.from(fixture.text).subarray(f.byteRange.start,f.byteRange.end).toString(),f.matchedText);assert.equal([...fixture.text].slice(f.codepointRange.start,f.codepointRange.end).join(""),f.matchedText);assert.equal(fixture.text.slice(f.utf16Range.start,f.utf16Range.end),f.matchedText);}
  }
  passed("serialized quantized-reference predictions match WASM including Unicode and window seams");
+ const addressCases = [
+   ["Takahashi flagged a duplicate meal receipt submitted by logistics planner Robert A. Vance, who resided at 675 Cedar Ridge Road, Bellevue, WA 98004, born 1988-12-03, with personal contact email rob.vance.wa@inbox-sample.example.net and mobile number +1-206-555-0134.", "675 Cedar Ridge Road, Bellevue, WA 98004", "DATE", "1988-12-03"],
+   ["Audit sign-off was countersigned by external compliance partner Dr. Amelia Earhart-Grant, residing at 880 Beacon Street, Boston, MA 02215, phone 617-555-0195, email a.grant@new-england-compliance.example.org, and verified against system gateway 203.0.113.199 under session identifier UUID 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.", "880 Beacon Street, Boston, MA 02215", "PHONE", "617-555-0195"],
+ ];
+ for (const [body, address, field, fieldValue] of addressCases) {
+   for (const prefix of ["", "\n", "\n\n", "👋 "]) {
+     const text = prefix + body;
+     const result = await page.evaluate(async text => {
+       const scanned = await session.scan(text, {entities:["ADDRESS", "PERSON", "EMAIL", "PHONE", "DATE", "ZIP_CODE"]});
+       return {findings:scanned.findings, transformed:proof.transform(text, scanned.findings, {default:{strategy:"redact"}})};
+     }, text);
+     const found = result.findings.find(f => f.entityType === "ADDRESS");
+     assert.equal(found.utf16Range.end, text.indexOf(address) + address.length);
+     assert(address.endsWith(found.matchedText));
+     if (!prefix) assert.equal(found.matchedText, address);
+     assert(result.findings.some(f => f.entityType === field && f.matchedText === fieldValue));
+     assert(!result.transformed.text.includes(fieldValue));
+     assert(result.transformed.text.includes(`[${field}]`));
+     for (const f of result.findings) {
+       assert.equal(Buffer.from(text).subarray(f.byteRange.start,f.byteRange.end).toString(),f.matchedText);
+       assert.equal([...text].slice(f.codepointRange.start,f.codepointRange.end).join(""),f.matchedText);
+       assert.equal(text.slice(f.utf16Range.start,f.utf16Range.end),f.matchedText);
+     }
+   }
+ }
+ passed("address fields stop at ZIP before DATE and PHONE and transform without conflicts across leading whitespace and Unicode");
  const text=fixtures[0].text;
  const rules=await page.evaluate(()=>session.scan("john@example.com",{entities:["EMAIL"]}));assert.equal(rules.findings[0].entityType,"EMAIL");
  assert.equal(await page.evaluate(async()=>{try{await session.scanModel("\ud800");}catch(e){return e.reason;}}),"invalid_unicode");
