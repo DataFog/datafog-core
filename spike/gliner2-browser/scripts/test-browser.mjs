@@ -42,7 +42,7 @@ try {
         });
         return "unexpected success";
       } catch (error) {
-        return error.code;
+        return error.detail;
       }
     });
     assert.equal(message, "model_load_failed");
@@ -70,7 +70,7 @@ try {
         });
         return "unexpected success";
       } catch (error) {
-        return error.code;
+        return error.detail;
       }
     });
     assert.equal(message, "model_load_failed");
