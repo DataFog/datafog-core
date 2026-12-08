@@ -1,5 +1,8 @@
 //! Model routing, span validation and evidence composition shared by native and browser adapters.
-use crate::{Finding, PrivacyError, PrivacyErrorReason, ScanConfig, TextIndex, TextRange};
+use crate::errors::Code;
+use crate::{
+    Finding, PrivacyError, PrivacyErrorCode, PrivacyErrorReason, ScanConfig, TextIndex, TextRange,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -38,6 +41,32 @@ impl ModelError {
     #[cfg(all(feature = "models", not(target_arch = "wasm32")))]
     pub(crate) fn closed() -> Self {
         Self::new("model_session_closed", "closed", "/backend")
+    }
+
+    /// Catalog code for this error. `code` is reported as the error's `detail`.
+    pub fn catalog_code(&self) -> Code {
+        match (self.code.as_str(), self.reason.as_str()) {
+            ("model_timeout", _) => Code::ModelTimeout,
+            ("model_busy", _) => Code::ModelBusy,
+            ("model_cancelled", _) => Code::ModelCancelled,
+            // Input, token, and finding limits: shorter text fits.
+            ("model_resource_exhausted", "limit_exceeded") => Code::ScanInputTooLarge,
+            (
+                "model_session_closed"
+                | "model_session_failed"
+                | "model_inference_failed"
+                | "model_load_failed"
+                | "model_unavailable"
+                | "model_resource_exhausted"
+                | "model_cleanup_failed",
+                _,
+            ) => Code::ModelUnavailable,
+            // Scanning errors converted from `PrivacyError` keep their codes.
+            (code, _) => PrivacyErrorCode::ALL
+                .into_iter()
+                .find(|known| known.as_str() == code)
+                .map_or(Code::InternalUnexpected, PrivacyErrorCode::code),
+        }
     }
 }
 impl std::fmt::Display for ModelError {

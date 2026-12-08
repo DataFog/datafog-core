@@ -24,7 +24,8 @@
       "action": "edit_text",
       "message": "The text is too long to check at once.",
       "details": [
-        "resource_limit"
+        "resource_limit",
+        "model_resource_exhausted"
       ]
     },
     "model.timeout": {
@@ -46,6 +47,7 @@
       "message": "The name and address model is unavailable right now.",
       "details": [
         "model_session_closed",
+        "model_session_failed",
         "model_inference_failed",
         "model_load_failed",
         "model_unavailable",
