@@ -210,15 +210,14 @@ export default {
         "invalid_envelope",
         "invalid_import",
         "vault_integrity",
-        "not_found"
+        "crypto_failed"
       ]
     },
     "vault.unsupported_version": {
       "action": "update",
       "message": "This vault was made by a newer version.",
       "details": [
-        "unsupported_envelope",
-        "unsupported_capability"
+        "unsupported_envelope"
       ]
     },
     "internal.invalid_request": {
@@ -266,7 +265,9 @@ export default {
         "invalid_input",
         "invalid_key_selector",
         "stale_review",
-        "invalid_key"
+        "invalid_key",
+        "not_found",
+        "unsupported_capability"
       ]
     },
     "internal.unexpected": {

@@ -76,6 +76,18 @@ fn storage_failures_report_specific_details() {
         report(vault::Error::Exists),
         (Code::InternalInvalidRequest, "occupied_destination")
     );
+    assert_eq!(
+        report(vault::Error::ResourceLimit),
+        (Code::VaultFull, "resource_limit")
+    );
+    assert_eq!(
+        report(vault::Error::Malformed("synthetic")),
+        (Code::VaultUnreadable, "invalid_record")
+    );
+    assert_eq!(
+        report(vault::Error::NotFound),
+        (Code::InternalInvalidRequest, "not_found")
+    );
 }
 
 #[test]

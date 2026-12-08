@@ -18,7 +18,7 @@ impl Error {
             Self::DestinationOccupied => (Code::InternalInvalidRequest, "occupied_destination"),
             Self::ForeignChange => (Code::InternalInvalidRequest, "foreign_plan"),
             Self::ReopenRequired => (Code::VaultClosed, "reopen_required"),
-            Self::RevisionExhausted => (Code::InternalUnexpected, "resource_limit"),
+            Self::RevisionExhausted => (Code::VaultFull, "resource_limit"),
             Self::PreparationLimit => (Code::VaultBusy, "resource_limit"),
             Self::SavedButNotActivated { .. } => {
                 (Code::VaultSaveUncertain, "saved_but_not_activated")
@@ -51,18 +51,19 @@ impl application::Error {
 fn vault_report(error: &vault::Error) -> (Code, &'static str) {
     match error.code() {
         "Authentication" => (Code::VaultWrongCredentials, "invalid_credentials"),
-        "ResourceLimit" => (Code::ScanInputTooLarge, "resource_limit"),
+        "ResourceLimit" => (Code::VaultFull, "resource_limit"),
         "Integrity" => (Code::VaultUnreadable, "vault_integrity"),
-        "InvalidInput" => (Code::InternalInvalidRequest, "invalid_input"),
+        "InvalidInput" => (Code::VaultUnreadable, "invalid_record"),
+        "Crypto" => (Code::VaultUnreadable, "crypto_failed"),
         "Capacity" => (Code::VaultFull, "capacity"),
         "Storage" => (Code::VaultStorageFailed, "storage_error"),
         "Exists" => (Code::InternalInvalidRequest, "occupied_destination"),
-        "NotFound" => (Code::VaultUnreadable, "not_found"),
+        "NotFound" => (Code::InternalInvalidRequest, "not_found"),
         "Locked" | "StaleSession" => (Code::VaultClosed, "vault_locked"),
         "Conflict" => (Code::VaultChangedElsewhere, "vault_conflict"),
         "OperationIdReuse" => (Code::InternalInvalidRequest, "operation_reused"),
         "OutcomeUnknown" => (Code::VaultSaveUncertain, "outcome_unknown"),
-        "UnsupportedCapability" => (Code::VaultUnsupportedVersion, "unsupported_capability"),
+        "UnsupportedCapability" => (Code::InternalInvalidRequest, "unsupported_capability"),
         "ProviderDenied" => (Code::KeyUnavailable, "key_access_denied"),
         "ProviderUnavailable" => (Code::KeyUnavailable, "key_provider_unavailable"),
         "Cancelled" => (Code::KeyUnavailable, "key_request_cancelled"),
@@ -79,7 +80,7 @@ fn vault_report(error: &vault::Error) -> (Code, &'static str) {
 pub fn adapter_code(detail: &str) -> Code {
     match detail {
         "invalid_configuration" => Code::ScanInvalidSettings,
-        "resource_limit" => Code::ScanInputTooLarge,
+        "resource_limit" => Code::VaultFull,
         "owner_closed" => Code::VaultClosed,
         "operation_in_progress" => Code::VaultBusy,
         "outcome_unknown" => Code::VaultSaveUncertain,
