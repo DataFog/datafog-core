@@ -1,5 +1,5 @@
 import {Workspace} from '@datafog/wasm';
-import {SQLiteVault, SQLiteWorkspace, type WorkspaceVaultPlan, type SavedWorkspaceChange} from '@datafog/core-sqlite-browser';
+import {SQLiteVault, SQLiteWorkspace, WorkspaceVaultError, type WorkspaceVaultPlan, type SavedWorkspaceChange, type DataFogErrorCode, type DataFogErrorAction} from '@datafog/core-sqlite-browser';
 async function exercise(password: string, bundle: Uint8Array, recordId: Uint8Array, namespace: Uint8Array) {
   const vault = await SQLiteVault.create({id: 'aa'.repeat(16), password, recoveryKey: new Uint8Array(32)});
   const owner = await SQLiteWorkspace.create({Workspace, vault, recordId, namespace});
@@ -21,3 +21,11 @@ async function exercise(password: string, bundle: Uint8Array, recordId: Uint8Arr
   void bundle;
 }
 void exercise;
+declare const failure: WorkspaceVaultError;
+const failureCode: DataFogErrorCode = failure.code;
+const failureAction: DataFogErrorAction = failure.action;
+const failureDetail: string = failure.detail;
+void failureCode; void failureAction; void failureDetail;
+// @ts-expect-error Codes are catalog codes, not free-form strings.
+const unknownCode: DataFogErrorCode = 'resource_limit';
+void unknownCode;

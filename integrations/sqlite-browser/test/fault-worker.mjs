@@ -12,7 +12,7 @@ self.addEventListener('message', event => {
 if (mode === 'init') {
   const fetchAsset = self.fetch.bind(self);
   self.fetch = async (...args) => {
-    if (String(args[0]).endsWith('.wasm')) { send({id: 1, error: {code: 'storage_failed'}}); return new Promise(() => {}); }
+    if (String(args[0]).endsWith('.wasm')) { send({id: 1, error: {detail: 'storage_failed'}}); return new Promise(() => {}); }
     return fetchAsset(...args);
   };
 }
@@ -25,7 +25,7 @@ const write = FileSystemSyncAccessHandle.prototype.write;
 FileSystemSyncAccessHandle.prototype.write = function(...args) {
   if (armed && mode === 'crash') {
     const written = write.apply(this, args);
-    send({id: saving, error: {code: 'outcome_unknown'}});
+    send({id: saving, error: {detail: 'outcome_unknown'}});
     self.close();
     throw new DOMException('Synthetic interrupted write', 'AbortError');
   }
@@ -34,7 +34,7 @@ FileSystemSyncAccessHandle.prototype.write = function(...args) {
 };
 self.postMessage = function(message, ...args) {
   if (message.id === saving && message.result?.saved && mode === 'lost') {
-    send({id: message.id, error: {code: 'outcome_unknown'}}); return;
+    send({id: message.id, error: {detail: 'outcome_unknown'}}); return;
   }
   if (message.id === saving && message.result?.saved && mode === 'late') {
     send({testSaved: true}); setTimeout(() => send(message, ...args), 1000); return;
