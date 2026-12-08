@@ -19,6 +19,7 @@ Earlier release notes are in [docs/releases](docs/releases/).
   that bindings report for an error.
 - `@datafog/wasm` and `@datafog/node` ship the error catalog as
   `errors.json`.
+- `@datafog/core-fogvault-node` ships the error catalog as `errors.js`.
 
 ### Changed
 
@@ -40,6 +41,16 @@ Earlier release notes are in [docs/releases](docs/releases/).
 - Binding failures that raised plain `RuntimeError`, such as result
   serialization failures, now raise `DataFogInternalError` with the
   `internal.unexpected` code.
+- Breaking: `code` on `DataFogVaultError` (`@datafog/core-fogvault-node`) and
+  `FogVaultWorkspaceError` (`datafog-fogvault`) is now a catalog code, such as
+  `vault.closed`. The previous code is now `detail`, and `action` says what
+  resolves the error.
+- Breaking: both FogVault packages report the same `detail` for the same
+  failure. Python storage failures use snake_case details such as `capacity`
+  and `vault_conflict` instead of `Capacity` and `Conflict`; Node reports
+  `foreign_plan`, `occupied_destination`, and `owner_closed` instead of
+  `foreign_change`, `destination_occupied`, and `closed_owner`; and Python
+  reports `reopen_required` when an owner must be reopened.
 
 ### Removed
 
