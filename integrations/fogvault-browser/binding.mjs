@@ -1,12 +1,43 @@
+import catalog from './errors.js';
+
 const DOMAIN = new TextEncoder().encode('DFVBRG01');
 const U64_MAX = (1n << 64n) - 1n;
 
+// Catalog code of each detail listed under exactly one code.
+const listed = new Map();
+for (const [code, {details}] of Object.entries(catalog.errors)) {
+  for (const detail of details) listed.set(detail, listed.has(detail) ? undefined : code);
+}
+const adapterCodes = {resource_limit: 'vault.full'};
+
+// Detail for each FogVault error name, matching the native bridge.
+const vaultDetails = {
+  Authentication: 'invalid_credentials', ResourceLimit: 'resource_limit', Integrity: 'vault_integrity',
+  InvalidInput: 'invalid_record', Crypto: 'crypto_failed', Capacity: 'capacity', Storage: 'storage_error',
+  Exists: 'occupied_destination', NotFound: 'not_found', Locked: 'vault_locked', StaleSession: 'vault_locked',
+  Conflict: 'vault_conflict', OperationIdReuse: 'operation_reused', OutcomeUnknown: 'outcome_unknown',
+  UnsupportedCapability: 'unsupported_capability', ProviderDenied: 'key_access_denied',
+  ProviderUnavailable: 'key_provider_unavailable', Cancelled: 'key_request_cancelled',
+  ProviderInvalidResponse: 'invalid_key_material', ProviderIdentityChanged: 'key_provider_error',
+  ProviderFailure: 'key_provider_error',
+};
+
 export class WorkspaceVaultError extends Error {
-  constructor(code, requestId) {
-    super(`Core–FogVault integration: ${code}`);
+  constructor(detail, requestId) {
+    const code = adapterCodes[detail] ?? listed.get(detail) ?? 'internal.unexpected';
+    const {action, message} = catalog.errors[code];
+    super(message);
     this.name = 'WorkspaceVaultError';
-    this.code = code;
+    this.code = code; this.detail = detail; this.action = action;
     if (requestId instanceof Uint8Array && requestId.length === 16) this.requestId = requestId.slice();
+  }
+}
+
+/** Run a vault call, reporting its failure as a catalog error. */
+export async function vaultCall(call) {
+  try { return await call(); } catch (error) {
+    if (error instanceof WorkspaceVaultError) throw error;
+    throw new WorkspaceVaultError(vaultDetails[error?.code] ?? 'vault_error', error?.requestId);
   }
 }
 

@@ -18,6 +18,7 @@
   "files": [
     "index.mjs",
     "binding.mjs",
+    "errors.js",
     "index.d.ts",
     "README.md",
     "LICENSE"

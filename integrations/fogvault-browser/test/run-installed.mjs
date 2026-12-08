@@ -22,7 +22,7 @@ mkdirSync(path.dirname(output), {recursive: true});
 const work = mkdtempSync(path.join(path.dirname(output), 'browser-consumer-'));
 const artifacts = path.join(work, 'artifacts'); mkdirSync(artifacts);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const sourceFiles = ['package.json', 'index.mjs', 'binding.mjs', 'index.d.ts', 'README.md',
+const sourceFiles = ['package.json', 'index.mjs', 'binding.mjs', 'errors.js', 'index.d.ts', 'README.md',
   'test/browser.mjs', 'test/types.ts', 'test/run-installed.mjs'].map(name => path.join(packageRoot, name));
 sourceFiles.push(path.join(root, 'fixtures/fogvault/record-binding-v1.json'));
 const sourceIdentity = () => Object.fromEntries(sourceFiles.map(file => [path.relative(root, file).split(path.sep).join('/'), hash(readFileSync(file))]));

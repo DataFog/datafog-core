@@ -460,7 +460,7 @@
     "WorkspaceVaultError"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "45db40cdbcac179dee5491f9a6e76168464f29c10f44f15529aa081c0daa6240"
+   "declarationsSha256": "5cf322e39cb6a81c8fe5c4c703166453d94a26682a4573a5d8931c9f89e3f3be"
   },
   "fogvault-legacy-browser": {
    "runtime": "integrations/fogvault-legacy-browser/index.mjs",
