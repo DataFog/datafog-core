@@ -10,8 +10,8 @@ mod stream;
 create_exception!(datafog_core, DataFogWorkspaceError, PyValueError);
 
 fn json_object(py: Python<'_>, value: &impl serde::Serialize) -> PyResult<Py<PyAny>> {
-    let value = serde_json::to_value(value)
-        .map_err(|_| PyRuntimeError::new_err("workspace result serialization failed"))?;
+    let value =
+        serde_json::to_value(value).map_err(|_| internal_error(py, "serialization_failed"))?;
     json_value(py, value)
 }
 fn json_value(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
@@ -26,9 +26,7 @@ fn json_value(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
             } else if let Some(value) = value.as_f64() {
                 Ok(value.into_pyobject(py)?.into_any().unbind())
             } else {
-                Err(PyRuntimeError::new_err(
-                    "workspace result number is invalid",
-                ))
+                Err(internal_error(py, "serialization_failed"))
             }
         }
         Value::String(value) => Ok(pyo3::types::PyString::new(py, &value).into_any().unbind()),
@@ -53,16 +51,14 @@ fn issue_value(issue: &w::MarkerIssue) -> Value {
         "codepointRange":issue.codepoint_range,"utf16Range":issue.utf16_range})
 }
 fn workspace_error(py: Python<'_>, error: w::WorkspaceError) -> PyErr {
-    workspace_exception(
-        py,
-        PyErr::new::<DataFogWorkspaceError, _>(error.code.as_str()),
-        error,
-    )
+    let exception =
+        catalog_error::<DataFogWorkspaceError>(py, error.code.code(), error.code.as_str());
+    workspace_exception(py, exception, error)
 }
+/// Attach a workspace failure's location fields to a catalog exception.
 fn workspace_exception(py: Python<'_>, exception: PyErr, error: w::WorkspaceError) -> PyErr {
     let attach = || -> PyResult<()> {
         let value = exception.value(py);
-        value.setattr("code", error.code.as_str())?;
         value.setattr("finding_index", error.finding_index)?;
         value.setattr("input_index", error.input_index)?;
         value.setattr(
@@ -483,7 +479,7 @@ impl NativeError {
     fn into_python(self, py: Python<'_>) -> PyErr {
         match self {
             Self::Core(error) => workspace_error(py, error),
-            Self::Unavailable => PyRuntimeError::new_err("workspace handle is unavailable"),
+            Self::Unavailable => internal_error(py, "internal_error"),
         }
     }
 }

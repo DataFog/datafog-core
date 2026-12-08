@@ -1,4 +1,5 @@
 use ::datafog_core as core;
+use ::datafog_core::errors::Code;
 mod cnn;
 mod models;
 mod workspace;
@@ -941,14 +942,46 @@ impl PrivacyManager {
     }
 }
 
-fn configuration_conversion_error(py: Python<'_>, path: &str, message: &str) -> PyErr {
-    let exception = PyErr::new::<DataFogConfigurationError, _>(message.to_owned());
-    let value = exception.value(py);
-    let _ = value.setattr("code", "invalid_configuration");
-    let _ = value.setattr("reason", "invalid_type");
-    let _ = value.setattr("path", path);
-    let _ = value.setattr("finding_index", py.None());
-    exception
+/// Exception of type `T` with the catalog message and the catalog `code`,
+/// `detail`, and `action` attributes. `detail` is the specific code that failed.
+fn catalog_error<T: pyo3::PyTypeInfo>(py: Python<'_>, code: Code, detail: &str) -> PyErr {
+    let exception = PyErr::new::<T, _>(code.message());
+    let attach = || -> PyResult<()> {
+        let value = exception.value(py);
+        value.setattr("code", code.as_str())?;
+        value.setattr("detail", detail)?;
+        value.setattr("action", code.action().as_str())?;
+        Ok(())
+    };
+    match attach() {
+        Ok(()) => exception,
+        Err(error) => error,
+    }
+}
+
+/// Set an exception attribute, replacing the exception if Python refuses it.
+fn with_attributes(
+    py: Python<'_>,
+    exception: PyErr,
+    attach: impl FnOnce(&Bound<'_, pyo3::exceptions::PyBaseException>) -> PyResult<()>,
+) -> PyErr {
+    match attach(exception.value(py)) {
+        Ok(()) => exception,
+        Err(error) => error,
+    }
+}
+
+fn configuration_conversion_error(py: Python<'_>, path: &str) -> PyErr {
+    let exception = catalog_error::<DataFogConfigurationError>(
+        py,
+        Code::ScanInvalidSettings,
+        "invalid_configuration",
+    );
+    with_attributes(py, exception, |value| {
+        value.setattr("reason", "invalid_type")?;
+        value.setattr("path", path)?;
+        value.setattr("finding_index", py.None())
+    })
 }
 
 thread_local! {
@@ -988,24 +1021,22 @@ impl Drop for PrivatePanicGuard {
 /// Python strings are immutable, so other threads may run during the work.
 fn run_detached<T: Send>(
     py: Python<'_>,
-    context: &str,
     work: impl FnOnce() -> T + UnwindSafe + Send,
 ) -> PyResult<T> {
     py.detach(|| {
         let _guard = PrivatePanicGuard::enter();
         std::panic::catch_unwind(work)
     })
-    .map_err(|_| internal_error(py, context))
+    .map_err(|_| internal_error(py, "internal_error"))
 }
 
-fn internal_error(py: Python<'_>, message: &str) -> PyErr {
-    let exception = PyErr::new::<DataFogInternalError, _>(message.to_owned());
-    let value = exception.value(py);
-    let _ = value.setattr("code", "internal_error");
-    let _ = value.setattr("reason", py.None());
-    let _ = value.setattr("path", py.None());
-    let _ = value.setattr("finding_index", py.None());
-    exception
+fn internal_error(py: Python<'_>, detail: &str) -> PyErr {
+    let exception = catalog_error::<DataFogInternalError>(py, Code::InternalUnexpected, detail);
+    with_attributes(py, exception, |value| {
+        value.setattr("reason", py.None())?;
+        value.setattr("path", py.None())?;
+        value.setattr("finding_index", py.None())
+    })
 }
 
 fn py_to_json(py: Python<'_>, value: &Bound<'_, PyAny>, path: &str) -> PyResult<serde_json::Value> {
@@ -1022,22 +1053,14 @@ fn py_to_json_inner(
     // Bound Rust recursion before traversing caller-controlled containers. Keep
     // only ancestors so repeated references to an acyclic value stay valid.
     if depth > 64 {
-        return Err(configuration_conversion_error(
-            py,
-            path,
-            "configuration nesting exceeds 64 levels",
-        ));
+        return Err(configuration_conversion_error(py, path));
     }
     let container = value.is_instance_of::<PyDict>()
         || value.is_instance_of::<PyList>()
         || value.is_instance_of::<PyTuple>();
     let identity = value.as_ptr() as usize;
     if container && !ancestors.insert(identity) {
-        return Err(configuration_conversion_error(
-            py,
-            path,
-            "configuration contains a cycle",
-        ));
+        return Err(configuration_conversion_error(py, path));
     }
     let result = py_to_json_value(py, value, path, depth, ancestors);
     if container {
@@ -1071,16 +1094,14 @@ fn py_to_json_value(
     if let Ok(value) = value.extract::<f64>() {
         return serde_json::Number::from_f64(value)
             .map(serde_json::Value::Number)
-            .ok_or_else(|| {
-                configuration_conversion_error(py, path, "configuration number must be finite")
-            });
+            .ok_or_else(|| configuration_conversion_error(py, path));
     }
     if let Ok(dictionary) = value.cast::<PyDict>() {
         let mut object = serde_json::Map::new();
         for (key, value) in dictionary.iter() {
-            let key = key.extract::<String>().map_err(|_| {
-                configuration_conversion_error(py, path, "configuration keys must be strings")
-            })?;
+            let key = key
+                .extract::<String>()
+                .map_err(|_| configuration_conversion_error(py, path))?;
             let child_path = format!("{path}/{}", key.replace('~', "~0").replace('/', "~1"));
             object.insert(
                 key,
@@ -1109,20 +1130,17 @@ fn py_to_json_value(
             .collect::<PyResult<Vec<_>>>()
             .map(serde_json::Value::Array);
     }
-    Err(configuration_conversion_error(
-        py,
-        path,
-        "configuration values must be JSON-compatible",
-    ))
+    Err(configuration_conversion_error(py, path))
 }
 
 fn privacy_error(py: Python<'_>, error: core::PrivacyError) -> PyErr {
+    let (code, detail) = (error.code().code(), error.code().as_str());
     let exception = match error.code() {
         core::PrivacyErrorCode::InvalidConfiguration => {
-            PyErr::new::<DataFogConfigurationError, _>(error.to_string())
+            catalog_error::<DataFogConfigurationError>(py, code, detail)
         }
         core::PrivacyErrorCode::InvalidFinding | core::PrivacyErrorCode::ReviewConflict => {
-            PyErr::new::<DataFogFindingError, _>(error.to_string())
+            catalog_error::<DataFogFindingError>(py, code, detail)
         }
         core::PrivacyErrorCode::KeyProviderRequired
         | core::PrivacyErrorCode::KeyNotFound
@@ -1140,28 +1158,27 @@ fn privacy_error(py: Python<'_>, error: core::PrivacyError) -> PyErr {
         | core::PrivacyErrorCode::TokenProviderUnavailable
         | core::PrivacyErrorCode::TokenProviderError
         | core::PrivacyErrorCode::UnsupportedStrategy => {
-            PyErr::new::<DataFogKeyProviderError, _>(error.to_string())
+            catalog_error::<DataFogKeyProviderError>(py, code, detail)
         }
         core::PrivacyErrorCode::InternalError => {
-            PyErr::new::<DataFogInternalError, _>(error.to_string())
+            catalog_error::<DataFogInternalError>(py, code, detail)
         }
     };
-    let value = exception.value(py);
-    let _ = value.setattr("code", error.code().as_str());
-    let _ = value.setattr(
-        "reason",
-        error.reason().map(core::PrivacyErrorReason::as_str),
-    );
-    let _ = value.setattr("path", error.path());
-    let _ = value.setattr("finding_index", error.finding_index());
-    exception
+    with_attributes(py, exception, |value| {
+        value.setattr(
+            "reason",
+            error.reason().map(core::PrivacyErrorReason::as_str),
+        )?;
+        value.setattr("path", error.path())?;
+        value.setattr("finding_index", error.finding_index())
+    })
 }
 
 /// Return an independent, JSON-compatible snapshot of the Core capability contract.
 #[pyfunction]
 fn capabilities(py: Python<'_>) -> PyResult<Py<PyAny>> {
     let json = serde_json::to_string(&core::capabilities())
-        .map_err(|_| internal_error(py, "failed to serialize Core capabilities"))?;
+        .map_err(|_| internal_error(py, "serialization_failed"))?;
     Ok(py.import("json")?.call_method1("loads", (json,))?.unbind())
 }
 
@@ -1175,9 +1192,7 @@ fn scan(py: Python<'_>, text: &str, config: Option<&Bound<'_, PyAny>>) -> PyResu
     } else {
         core::ScanConfig::default()
     };
-    let findings = run_detached(py, "unexpected Rust scan failure", || {
-        core::scan_with_config(text, &config)
-    })?;
+    let findings = run_detached(py, || core::scan_with_config(text, &config))?;
     Ok(findings.into_iter().map(Finding::from).collect())
 }
 
@@ -1196,9 +1211,7 @@ fn transform(
         .iter()
         .map(|finding| finding.bind(py).borrow().to_core())
         .collect();
-    let result = run_detached(py, "unexpected Rust transform failure", || {
-        core::transform(text, &core_findings, &config)
-    })?;
+    let result = run_detached(py, || core::transform(text, &core_findings, &config))?;
     result
         .map(TransformResult::from)
         .map_err(|error| privacy_error(py, error))
@@ -1214,9 +1227,7 @@ fn scan_and_transform(
     let config = py_to_json(py, config, "")?;
     let config =
         core::parse_scan_and_transform_config(&config).map_err(|error| privacy_error(py, error))?;
-    let result = run_detached(py, "unexpected Rust scan and transform failure", || {
-        core::scan_and_transform(text, &config)
-    })?;
+    let result = run_detached(py, || core::scan_and_transform(text, &config))?;
     result
         .map(TransformResult::from)
         .map_err(|error| privacy_error(py, error))
@@ -1226,9 +1237,7 @@ fn scan_and_transform(
 /// reaches Python as a `DataFogInternalError`.
 #[pyfunction]
 fn _panic_probe(py: Python<'_>) -> PyResult<()> {
-    run_detached(py, "unexpected Rust panic probe failure", || -> () {
-        panic!("forced panic probe")
-    })
+    run_detached(py, || -> () { panic!("forced panic probe") })
 }
 
 #[pyclass(module = "datafog_core", frozen, skip_from_py_object)]
@@ -1333,9 +1342,7 @@ fn discover_fields(
 ) -> PyResult<Vec<FieldMapping>> {
     let data = structured_data(py, data)?;
     let config = structured_config(py, config)?;
-    let mappings = run_detached(py, "unexpected Rust field discovery failure", || {
-        core::structured::discover_fields(&data, &config)
-    })?;
+    let mappings = run_detached(py, || core::structured::discover_fields(&data, &config))?;
     mappings
         .map(|mappings| mappings.into_iter().map(FieldMapping::from).collect())
         .map_err(|error| privacy_error(py, error))
@@ -1350,9 +1357,7 @@ fn scan_structured(
 ) -> PyResult<StructuredScanResult> {
     let data = structured_data(py, data)?;
     let config = structured_config(py, config)?;
-    let result = run_detached(py, "unexpected Rust structured scan failure", || {
-        core::structured::scan(&data, &config)
-    })?;
+    let result = run_detached(py, || core::structured::scan(&data, &config))?;
     let result = result.map_err(|error| privacy_error(py, error))?;
     Ok(StructuredScanResult {
         mappings: result
@@ -1473,7 +1478,7 @@ fn transform_structured(
         .iter()
         .map(|finding| finding.bind(py).borrow().to_core())
         .collect();
-    let result = run_detached(py, "unexpected Rust structured transform failure", || {
+    let result = run_detached(py, || {
         core::structured::transform(&data, &findings, &config)
     })?;
     let result = result.map_err(|error| privacy_error(py, error))?;
@@ -1490,11 +1495,7 @@ fn scan_and_transform_structured(
     let config =
         core::structured::parse_scan_and_transform_config(&structured_options(py, config, "")?)
             .map_err(|error| privacy_error(py, error))?;
-    let result = run_detached(
-        py,
-        "unexpected Rust structured scan and transform failure",
-        || core::structured::scan_and_transform(&data, &config),
-    )?;
+    let result = run_detached(py, || core::structured::scan_and_transform(&data, &config))?;
     let result = result.map_err(|error| privacy_error(py, error))?;
     structured_transform_result(py, result)
 }
@@ -1572,13 +1573,7 @@ fn structured_options(
     value: &Bound<'_, PyAny>,
     path: &str,
 ) -> PyResult<serde_json::Value> {
-    structured_data(py, value).map_err(|_| {
-        configuration_conversion_error(
-            py,
-            path,
-            "structured request options must be JSON-compatible",
-        )
-    })
+    structured_data(py, value).map_err(|_| configuration_conversion_error(py, path))
 }
 
 #[cfg(test)]
@@ -1588,21 +1583,24 @@ mod tests {
     #[test]
     fn detached_work_converts_a_panic_into_an_internal_error() {
         Python::attach(|py| {
-            let error = run_detached(py, "unexpected Rust test failure", || -> () {
-                panic!("forced test failure")
-            })
-            .expect_err("a panicking closure must produce an error");
+            let error = run_detached(py, || -> () { panic!("forced test failure") })
+                .expect_err("a panicking closure must produce an error");
             assert!(error.is_instance_of::<PyRuntimeError>(py));
             assert!(error.is_instance_of::<DataFogInternalError>(py));
-            assert_eq!(
+            let attribute = |name| {
                 error
                     .value(py)
-                    .getattr("code")
-                    .and_then(|code| code.extract::<String>())
-                    .expect("internal errors carry a code"),
-                "internal_error"
+                    .getattr(name)
+                    .and_then(|value| value.extract::<String>())
+                    .expect("internal errors carry catalog fields")
+            };
+            assert_eq!(attribute("code"), "internal.unexpected");
+            assert_eq!(attribute("detail"), "internal_error");
+            assert_eq!(attribute("action"), "report_issue");
+            assert_eq!(
+                error.value(py).to_string(),
+                Code::InternalUnexpected.message()
             );
-            assert_eq!(error.value(py).to_string(), "unexpected Rust test failure");
         });
     }
 }

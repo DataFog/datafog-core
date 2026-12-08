@@ -8,6 +8,44 @@ _JsonValue: TypeAlias = (
 )
 _JsonDocument: TypeAlias = list[_JsonValue] | dict[str, _JsonValue]
 
+# Catalog values from crates/core/errors.json.
+_ErrorCode: TypeAlias = Literal[
+    "scan.invalid_settings",
+    "scan.input_too_large",
+    "model.timeout",
+    "model.busy",
+    "model.unavailable",
+    "model.cancelled",
+    "review.overlapping_findings",
+    "placeholder.invalid",
+    "placeholder.unknown",
+    "placeholder.unsupported_version",
+    "token.expired",
+    "token.unavailable",
+    "key.unavailable",
+    "vault.closed",
+    "vault.changed_elsewhere",
+    "vault.busy",
+    "vault.full",
+    "vault.save_uncertain",
+    "vault.storage_failed",
+    "vault.wrong_credentials",
+    "vault.unsafe_storage",
+    "vault.unreadable",
+    "vault.unsupported_version",
+    "internal.invalid_request",
+    "internal.unexpected",
+]
+_ErrorAction: TypeAlias = Literal[
+    "retry",
+    "reload",
+    "change_settings",
+    "edit_text",
+    "update",
+    "report_issue",
+    "none",
+]
+
 class _ModelLimits(TypedDict):
     max_input_bytes: int
     max_response_bytes: int
@@ -46,7 +84,9 @@ class _ModelDescriptor(TypedDict):
     score_scale: str
 
 class DataFogModelError(RuntimeError):
-    code: str
+    code: _ErrorCode
+    detail: str
+    action: _ErrorAction
     reason: str
     path: str
     finding_index: int | None
@@ -256,25 +296,33 @@ class _TokenProvider(Protocol):
     ) -> Awaitable[Iterable[_RestoreResult | _RestoreResultObject]]: ...
 
 class DataFogConfigurationError(ValueError):
-    code: str
+    code: _ErrorCode
+    detail: str
+    action: _ErrorAction
     reason: str | None
     path: str | None
     finding_index: int | None
 
 class DataFogFindingError(ValueError):
-    code: str
+    code: _ErrorCode
+    detail: str
+    action: _ErrorAction
     reason: str | None
     path: str | None
     finding_index: int | None
 
 class DataFogInternalError(RuntimeError):
-    code: str
+    code: _ErrorCode
+    detail: str
+    action: _ErrorAction
     reason: str | None
     path: str | None
     finding_index: int | None
 
 class DataFogKeyProviderError(RuntimeError):
-    code: str
+    code: _ErrorCode
+    detail: str
+    action: _ErrorAction
     reason: str | None
     path: str | None
     finding_index: int | None
@@ -526,7 +574,9 @@ class _WorkspaceReviewConflict(TypedDict):
     codepointRange: _WorkspaceRange
     utf16Range: _WorkspaceRange
 class DataFogWorkspaceError(ValueError):
-    code: str
+    code: _ErrorCode
+    detail: str
+    action: _ErrorAction
     finding_index: int | None
     input_index: int | None
     marker_issues: list[_WorkspaceMarkerIssue]
