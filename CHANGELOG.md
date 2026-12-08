@@ -6,6 +6,12 @@ Earlier release notes are in [docs/releases](docs/releases/).
 
 ## [Unreleased]
 
+### Added
+
+- `datafog_core::errors` exposes the error catalog in Rust: `Code` with each
+  code's action and default message, `Action` with its default line, and
+  `REPORT_EMAIL`.
+
 ## [1.8.1] - 2026-12-07
 
 ### Fixed

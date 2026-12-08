@@ -10,6 +10,7 @@ mod credential_uri;
 mod denylist;
 pub use denylist::{DenyBoundary, LiteralDenyRule};
 mod email_context;
+pub mod errors;
 pub use capabilities::{
     ActivationScanConfig, Capabilities, EntityActivation, EntityCapabilities, LocaleCapabilities,
     capabilities,
