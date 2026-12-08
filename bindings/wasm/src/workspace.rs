@@ -32,7 +32,11 @@ fn marker_issue_value(issue: &workspace::MarkerIssue) -> serde_json::Value {
 }
 fn from_error(error: WorkspaceError) -> JsValue {
     let issues: Vec<_> = error.marker_issues.iter().map(marker_issue_value).collect();
-    JsValue::from_str(&json!({ "code": error.code.as_str(), "message": error.code.as_str(), "findingIndex": error.finding_index, "inputIndex": error.input_index, "markerIssues": issues, "reviewConflicts": error.review_conflicts }).to_string())
+    super::js_error(
+        error.code.code(),
+        error.code.as_str(),
+        json!({ "findingIndex": error.finding_index, "inputIndex": error.input_index, "markerIssues": issues, "reviewConflicts": error.review_conflicts }),
+    )
 }
 fn id(bytes: &[u8]) -> Result<workspace::PublicId, JsValue> {
     bytes.try_into().map_err(|_| failure(ErrorCode::InvalidId))

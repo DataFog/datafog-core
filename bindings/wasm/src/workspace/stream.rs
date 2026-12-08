@@ -56,7 +56,7 @@ impl Registry {
         self.0.retain(|stream| stream.strong_count() != 0);
         self.0
             .try_reserve(1)
-            .map_err(|_| failure(ErrorCode::ResourceLimit))?;
+            .map_err(|_| failure(ErrorCode::ArithmeticLimit))?;
         let inner = Rc::new(RefCell::new(Adapter { inner, encoding }));
         self.0.push(Rc::downgrade(&inner));
         Ok(NativeRestoreStream { inner })
@@ -124,7 +124,7 @@ fn value<T: Serialize>(value: &T) -> Result<JsValue, JsValue> {
     // Borrow private strings directly into JS instead of building a reallocating JSON buffer.
     value
         .serialize(&serde_wasm_bindgen::Serializer::json_compatible())
-        .map_err(|_| failure(ErrorCode::ResourceLimit))
+        .map_err(|_| failure(ErrorCode::ArithmeticLimit))
 }
 fn chunk(chunk: workspace::RestoreChunk) -> Result<JsValue, JsValue> {
     value(&Chunk {
@@ -140,7 +140,7 @@ fn stream_error(failure: workspace::StreamFailure) -> JsValue {
         .iter()
         .map(marker_issue_value)
         .collect();
-    value(&json!({"code":failure.error.code.as_str(),"message":failure.error.code.as_str(),"findingIndex":failure.error.finding_index,"inputIndex":failure.error.input_index,"markerIssues":issues,"reviewConflicts":failure.error.review_conflicts,"delivered":Progress::from(failure.delivered),"complete":false})).unwrap_or_else(|failure|failure)
+    value(&crate::error_report(failure.error.code.code(), failure.error.code.as_str(), json!({"findingIndex":failure.error.finding_index,"inputIndex":failure.error.input_index,"markerIssues":issues,"reviewConflicts":failure.error.review_conflicts,"delivered":Progress::from(failure.delivered),"complete":false}))).unwrap_or_else(|failure|failure)
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
