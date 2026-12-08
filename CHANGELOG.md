@@ -6,6 +6,8 @@ Earlier release notes are in [docs/releases](docs/releases/).
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-07
+
 ### Fixed
 
 - Embedded CNN mailing addresses stop at a US postal code before a following

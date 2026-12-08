@@ -1,0 +1,40 @@
+---
+title: "1.8.1"
+description: "Keep CNN address findings separate from following dates and phone numbers."
+---
+
+Core 1.8.1 fixes embedded CNN mailing-address boundaries and updates locked
+Rust dependencies. The Core SDKs and Core-owned companion packages share the
+1.8.1 version. Workspace contract 1, marker syntax, snapshot formats and
+supported platforms remain unchanged from [1.8.0](/releases/1-8-0).
+
+## Install
+
+```sh
+python -m pip install datafog-core==1.8.1 datafog-fogvault==1.8.1
+npm install --save-exact @datafog/node@1.8.1 @datafog/wasm@1.8.1
+cargo add datafog-core@=1.8.1
+```
+
+The independent FogVault engine keeps its own version.
+
+## Address boundaries
+
+The embedded CNN could include a following labeled date or contact field in
+an ADDRESS finding. For example, `WA 98004, born 1988` overlapped DATE
+`1988-12-03`, causing explicit transformation to fail with `review_conflict`.
+Addresses now stop at a US state/ZIP or ZIP+4 boundary when a separate labeled
+date or contact field follows. Five-digit house numbers and country or unit
+continuations remain unchanged.
+
+Both reported examples are checked in packaged Chrome/WASM with zero, one and
+two leading newlines and an emoji prefix. The checks verify separate DATE/PHONE
+redaction and byte, codepoint and UTF-16 ranges. This fixes the reported address
+overruns; explicit transformation still rejects unresolved partial overlaps,
+and model variation in address start positions is unchanged.
+
+## Dependency security
+
+Locked `serde_json` moves to 1.0.157 to address RUSTSEC-2026-0649 and
+RUSTSEC-2026-0650. Locked `pin-project-lite` moves from the yanked 0.2.17 release
+to 0.2.19.
