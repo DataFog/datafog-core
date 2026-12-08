@@ -51,21 +51,21 @@ fn intent(json: &str) -> Result<workspace::SendIntentId, JsValue> {
     })
 }
 fn json_value<T: serde::Serialize>(value: &T) -> Result<String, JsValue> {
-    let value = serde_json::to_string(value).map_err(|_| failure(ErrorCode::ResourceLimit))?;
+    let value = serde_json::to_string(value).map_err(|_| failure(ErrorCode::ArithmeticLimit))?;
     if value.len() > workspace::MAX_BUNDLE_BYTES {
-        return Err(failure(ErrorCode::ResourceLimit));
+        return Err(failure(ErrorCode::CapacityLimit));
     }
     Ok(value)
 }
 impl WasmWorkspace {
     fn stage_conversation(&mut self, plan: PreparedChange) -> Result<u32, JsValue> {
         if self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let handle = self.next_plan;
         self.plans.insert(handle, plan);
         self.next_plan = next;
@@ -79,13 +79,16 @@ impl WasmWorkspace {
         inputs_json: &str,
         operation_json: &str,
     ) -> Result<u32, JsValue> {
-        if inputs_json.len() > workspace::MAX_BUNDLE_BYTES || self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+        if inputs_json.len() > workspace::MAX_BUNDLE_BYTES {
+            return Err(failure(ErrorCode::InputLimit));
+        }
+        if self.plans.len() >= 32 {
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let data: Vec<SendInput> = serde_json::from_str(inputs_json)
             .map_err(|_| failure(ErrorCode::InvalidConversation))?;
         if data.len() > workspace::MAX_INPUTS {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
         }
         let mut inputs = Vec::with_capacity(data.len());
         for (index, value) in data.into_iter().enumerate() {
@@ -121,7 +124,7 @@ impl WasmWorkspace {
     }
     pub fn conversation_for_site(&self, surface: &str, site_id: &str) -> Result<Vec<u8>, JsValue> {
         if surface.len().saturating_add(site_id.len()) > workspace::MAX_BUNDLE_BYTES {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
         }
         Ok(self
             .inner
@@ -145,10 +148,11 @@ impl WasmWorkspace {
         site_id: &str,
         operation_json: &str,
     ) -> Result<u32, JsValue> {
-        if self.plans.len() >= 32
-            || surface.len().saturating_add(site_id.len()) > workspace::MAX_BUNDLE_BYTES
-        {
-            return Err(failure(ErrorCode::ResourceLimit));
+        if surface.len().saturating_add(site_id.len()) > workspace::MAX_BUNDLE_BYTES {
+            return Err(failure(ErrorCode::InputLimit));
+        }
+        if self.plans.len() >= 32 {
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let plan = self
             .inner
@@ -169,7 +173,7 @@ impl WasmWorkspace {
         operation_json: &str,
     ) -> Result<u32, JsValue> {
         if self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let plan = self
             .inner

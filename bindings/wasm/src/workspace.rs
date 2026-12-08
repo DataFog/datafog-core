@@ -170,7 +170,7 @@ fn adapt_review(input: ReviewInputData) -> Result<AdaptedReview, WorkspaceError>
         > workspace::MAX_FINDINGS
     {
         return Err(WorkspaceError {
-            code: ErrorCode::ResourceLimit,
+            code: ErrorCode::InputLimit,
             finding_index: None,
             input_index: None,
             marker_issues: Vec::new(),
@@ -320,7 +320,7 @@ impl WasmWorkspace {
     }
     pub fn history_coverage(&self) -> Result<String, JsValue> {
         serde_json::to_string(&self.inner.history_coverage().map_err(from_error)?)
-            .map_err(|_| failure(ErrorCode::ResourceLimit))
+            .map_err(|_| failure(ErrorCode::ArithmeticLimit))
     }
     pub fn counts(&self) -> Result<String, JsValue> {
         let counts = self.inner.counts().map_err(from_error)?;
@@ -334,7 +334,7 @@ impl WasmWorkspace {
         operation_json: &str,
     ) -> Result<u32, JsValue> {
         if self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::RangeLimit));
         }
         if outcome_json.len() > 128 {
             return Err(failure(ErrorCode::InvalidOperation));
@@ -383,8 +383,11 @@ impl WasmWorkspace {
             .map_err(|_| failure(ErrorCode::InvalidPolicy))
     }
     pub fn prepare_forget(&mut self, codes_json: &str, operation: &[u8]) -> Result<u32, JsValue> {
-        if codes_json.len() > workspace::MAX_BUNDLE_BYTES || self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+        if codes_json.len() > workspace::MAX_BUNDLE_BYTES {
+            return Err(failure(ErrorCode::InputLimit));
+        }
+        if self.plans.len() >= 32 {
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let codes: Vec<String> =
             serde_json::from_str(codes_json).map_err(|_| failure(ErrorCode::InvalidMarker))?;
@@ -399,15 +402,18 @@ impl WasmWorkspace {
         edits_json: &str,
         operation: &[u8],
     ) -> Result<u32, JsValue> {
-        if edits_json.len() > workspace::MAX_BUNDLE_BYTES || self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+        if edits_json.len() > workspace::MAX_BUNDLE_BYTES {
+            return Err(failure(ErrorCode::InputLimit));
+        }
+        if self.plans.len() >= 32 {
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let edits: workspace::PolicyEdits =
             serde_json::from_str(edits_json).map_err(|_| failure(ErrorCode::InvalidPolicy))?;
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let plan = self
             .inner
             .prepare_policy_changes(&edits, id(operation)?)
@@ -449,7 +455,7 @@ impl WasmWorkspace {
     }
     pub fn review(&self, input_json: &str) -> Result<String, JsValue> {
         if input_json.len() > workspace::MAX_BUNDLE_BYTES {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
         }
         let data: ReviewInputData =
             serde_json::from_str(input_json).map_err(|_| failure(ErrorCode::InvalidFinding))?;
@@ -457,18 +463,21 @@ impl WasmWorkspace {
         let value =
             review_value(self.inner.review(input.as_input()).map_err(from_error)?).to_string();
         if value.len() > workspace::MAX_BUNDLE_BYTES {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
         }
         Ok(value)
     }
     pub fn prepare_review(&mut self, inputs_json: &str, operation: &[u8]) -> Result<u32, JsValue> {
-        if inputs_json.len() > workspace::MAX_BUNDLE_BYTES || self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+        if inputs_json.len() > workspace::MAX_BUNDLE_BYTES {
+            return Err(failure(ErrorCode::InputLimit));
+        }
+        if self.plans.len() >= 32 {
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let data: Vec<ReviewInputData> =
             serde_json::from_str(inputs_json).map_err(|_| failure(ErrorCode::InvalidFinding))?;
         if data.len() > workspace::MAX_INPUTS {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
         }
         let mut inputs = Vec::with_capacity(data.len());
         for (input_index, input) in data.into_iter().enumerate() {
@@ -481,7 +490,7 @@ impl WasmWorkspace {
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let plan = self
             .inner
             .prepare_review(&borrowed, id(operation)?)
@@ -497,12 +506,12 @@ impl WasmWorkspace {
         context: Option<String>,
     ) -> Result<u32, JsValue> {
         if self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let plan = if let Some(context) = context {
             let parsed = operation(&context)?;
             if parsed.id != id(operation_id)? {
@@ -526,20 +535,22 @@ impl WasmWorkspace {
     ) -> Result<u32, JsValue> {
         if findings_json.len() > workspace::MAX_BUNDLE_BYTES
             || text.len() > workspace::MAX_SOURCE_BYTES
-            || self.plans.len() >= 32
         {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
+        }
+        if self.plans.len() >= 32 {
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let inputs: Vec<FindingInput> =
             serde_json::from_str(findings_json).map_err(|_| failure(ErrorCode::InvalidFinding))?;
         if inputs.len() > workspace::MAX_FINDINGS {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
         }
         let findings = adapt_findings(inputs).map_err(from_error)?;
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let plan = self
             .inner
             .prepare(text, &findings, id(operation)?)
@@ -555,19 +566,22 @@ impl WasmWorkspace {
         operation_id: &[u8],
         context: Option<String>,
     ) -> Result<u32, JsValue> {
-        if inputs_json.len() > workspace::MAX_BUNDLE_BYTES || self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+        if inputs_json.len() > workspace::MAX_BUNDLE_BYTES {
+            return Err(failure(ErrorCode::InputLimit));
+        }
+        if self.plans.len() >= 32 {
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let inputs: Vec<Input> =
             serde_json::from_str(inputs_json).map_err(|_| failure(ErrorCode::InvalidFinding))?;
         if inputs.len() > workspace::MAX_INPUTS {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::InputLimit));
         }
         let mut findings = Vec::with_capacity(inputs.len());
         for (input_index, input) in inputs.iter().enumerate() {
             if input.findings.len() > workspace::MAX_FINDINGS {
                 return Err(from_error(WorkspaceError {
-                    code: ErrorCode::ResourceLimit,
+                    code: ErrorCode::InputLimit,
                     input_index: Some(input_index),
                     marker_issues: Vec::new(),
                     review_conflicts: Vec::new(),
@@ -589,7 +603,7 @@ impl WasmWorkspace {
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let plan = if let Some(context) = context {
             let parsed = operation(&context)?;
             if parsed.id != id(operation_id)? {
@@ -706,12 +720,12 @@ impl Drop for WasmWorkspace {
 impl WasmWorkspace {
     fn retain_plan(&mut self, plan: PreparedChange) -> Result<u32, JsValue> {
         if self.plans.len() >= 32 {
-            return Err(failure(ErrorCode::ResourceLimit));
+            return Err(failure(ErrorCode::RangeLimit));
         }
         let next = self
             .next_plan
             .checked_add(1)
-            .ok_or_else(|| failure(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
         let handle = self.next_plan;
         self.plans.insert(handle, plan);
         self.next_plan = next;

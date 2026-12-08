@@ -86,7 +86,8 @@ pub enum ErrorCode {
     InputLimit,
     /// The vault would be over a size limit.
     CapacityLimit,
-    /// A requested page or range is out of bounds.
+    /// A request is out of bounds, such as a page past the end or more open
+    /// plans than a binding allows.
     RangeLimit,
     /// A counter overflowed or memory couldn't be allocated.
     ArithmeticLimit,
