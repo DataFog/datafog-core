@@ -12,6 +12,11 @@ Earlier release notes are in [docs/releases](docs/releases/).
   labeled date or contact field, preventing address spans from conflicting with
   DATE and PHONE findings during transformation (#274).
 
+### Security
+
+- Update locked serde_json to 1.0.157 for RUSTSEC-2026-0649 and
+  RUSTSEC-2026-0650, and replace the yanked pin-project-lite 0.2.17 with 0.2.19.
+
 ## [1.8.0] - 2026-11-18
 
 ### Changed
