@@ -58,7 +58,7 @@ class ApplicationVaultTests(unittest.TestCase):
         with self.assertRaises(fv.FogVaultWorkspaceError) as caught:
             self.open()
         self.assertNotIn(secret, str(caught.exception))
-        self.assertEqual(caught.exception.code, "key_required")
+        self.assertEqual(caught.exception.detail, "key_required")
 
     def test_application_four_process_writers_refresh_long_lived_reader(self):
         reader = self.open(allow_file_key=True)
@@ -169,5 +169,5 @@ w.close()
             encrypted.chmod(0o644)
             with self.assertRaises(fv.FogVaultWorkspaceError) as caught:
                 owner.restore("ordinary")
-            self.assertEqual(caught.exception.code, "unsafe_permissions")
+            self.assertEqual(caught.exception.detail, "unsafe_permissions")
             encrypted.chmod(0o600)

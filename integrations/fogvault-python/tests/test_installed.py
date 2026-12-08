@@ -59,7 +59,7 @@ class InstalledOwnerTests(unittest.TestCase):
         with self.assertRaises(fv.FogVaultWorkspaceError) as error:
             run()
         if code is not None:
-            self.assertEqual(error.exception.code, code)
+            self.assertEqual(error.exception.detail, code)
         self.assertNotIn(PASSWORD.decode(), str(error.exception))
         self.assertNotIn("alice@example.test", str(error.exception))
         self.assertNotIn(self.vault, str(error.exception))
@@ -134,7 +134,7 @@ class InstalledOwnerTests(unittest.TestCase):
         thread.start(); thread.join()
         self.assertEqual(len(result), 1)
         self.assertIsInstance(result[0], fv.FogVaultWorkspaceError)
-        self.assertEqual(result[0].code, "wrong_thread")
+        self.assertEqual(result[0].detail, "wrong_thread")
         self.assertEqual(owner.head(TENANT).revision, 0)
 
     def test_foreign_plan_and_conflicting_writer_reject(self):
@@ -145,7 +145,7 @@ class InstalledOwnerTests(unittest.TestCase):
         self.rejected(lambda: other.commit(TENANT, plan, True, identity()), "foreign_plan")
         stale = other.prepare(TENANT, text, [finding(text)], identity())
         owner.commit(TENANT, plan, True, identity())
-        self.rejected(lambda: other.commit(TENANT, stale, True, identity()), "Conflict")
+        self.rejected(lambda: other.commit(TENANT, stale, True, identity()), "vault_conflict")
         self.rejected(lambda: other.restore(TENANT, "plain"), "owner_closed")
 
     def test_wrong_password_identity_and_full_head_reject(self):
@@ -162,7 +162,7 @@ class InstalledOwnerTests(unittest.TestCase):
         owner = self.create()
         saved, _, _ = self.committed(owner)
         owner.close(TENANT)
-        self.rejected(lambda: self.create(), "Exists")
+        self.rejected(lambda: self.create(), "occupied_destination")
         reopened = self.reopen()
         self.assertEqual(reopened.restore(TENANT, saved["previews"][0]), "🦀 Email alice@example.test")
 
@@ -278,7 +278,7 @@ class InstalledOwnerTests(unittest.TestCase):
         for alias in gold["aliases"]:
             self.assertEqual(owner.restore(TENANT, alias["marker"]), alias["value"])
         self.assertEqual(raw, bytes.fromhex(gold["bundleHex"]))
-        self.rejected(lambda: fv.NativeWorkspace.import_authenticated_bundle(*args, True), "Exists")
+        self.rejected(lambda: fv.NativeWorkspace.import_authenticated_bundle(*args, True), "occupied_destination")
 
     def test_restart_reconciliation_returns_only_receipt(self):
         owner = self.create()
