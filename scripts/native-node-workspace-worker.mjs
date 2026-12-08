@@ -6,6 +6,6 @@ parentPort.once("message",({bundle,text})=>{
   const stream=workspace.progressiveRestore();
   result.streamed=stream.feed(new TextEncoder().encode(text)).text+stream.finalize().text;
   stream.close();workspace.close();
-  try {workspace.head();} catch(error) {result.closedCode=error.code;}
+  try {workspace.head();} catch(error) {result.closedCode=error.detail;}
   parentPort.postMessage(result);
 });

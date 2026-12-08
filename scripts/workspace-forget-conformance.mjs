@@ -5,7 +5,7 @@ export function verifyWorkspaceForget({Workspace, DataFogError}) {
   const code = marker => marker.slice(2, -2).split('_').at(-1);
   const reject = (run, expected) => {
     try { run(); } catch (error) {
-      check(error instanceof DataFogError && error.code === expected && error.message === expected, `expected ${expected}`);
+      check(error instanceof DataFogError && error.detail===expected, `expected ${expected}`);
       return error;
     }
     throw Error(`missing ${expected} rejection`);

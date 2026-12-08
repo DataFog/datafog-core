@@ -3,7 +3,7 @@ export async function verifyWorkspacePolicy(api, counters) {
   const check=(condition,message)=>{if(!condition)throw new Error(message);};
   const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const id=value=>new Uint8Array(16).fill(value);
-  const throws=(call,code)=>{try{call();}catch(error){check(error.code===code,`${error.code} != ${code}`);return;}throw new Error(`missing ${code}`);};
+  const throws=(call,code)=>{try{call();}catch(error){check(error.detail===code,`${error.detail} != ${code}`);return;}throw new Error(`missing ${code}`);};
   const f=(type,value)=>({entityType:type,matchedText:value,range:{unit:"utf8_bytes",start:0,end:new TextEncoder().encode(value).length}});
   const edit=(type,value,disposition)=>({rules:[],choices:[{entityType:type,value,disposition}]});
   const save=(w,p)=>{const h=p.heads();w.activateSaved(p,h.expectedHead,h.candidateHead);};

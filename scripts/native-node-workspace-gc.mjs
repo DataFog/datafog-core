@@ -5,13 +5,13 @@ assert.equal(typeof globalThis.gc,"function");
 const id=value=>new Uint8Array(16).fill(value);
 const workspace=Workspace.create(id(1),id(2));
 for(let index=0;index<32;index++) workspace.prepare("",[],id(20+index));
-assert.throws(()=>workspace.prepare("",[],id(100)),error=>error.code==="resource_limit");
+assert.throws(()=>workspace.prepare("",[],id(100)),error=>error.detail==="resource_limit");
 // Bounded retries account for asynchronous finalizer scheduling, never skip proof.
 let recovered=false;
 for(let attempt=0;attempt<20;attempt++) {
   globalThis.gc();await setImmediate();await setImmediate();
   try {workspace.prepare("",[],id(100)).discard();recovered=true;break;}
-  catch(error) {if(error.code!=="resource_limit")throw error;}
+  catch(error) {if(error.detail!=="resource_limit")throw error;}
 }
 assert.equal(recovered,true,"GC must release orphaned native plan slots");
 workspace.close();
@@ -26,8 +26,8 @@ let closed=false;
 for(let attempt=0;attempt<30;attempt++) {
   globalThis.gc();await setImmediate();await setImmediate();
   try {progressive.feed(new Uint8Array());}
-  catch(error) {if(error.code!=="closed_workspace")throw error;closed=true;break;}
+  catch(error) {if(error.detail!=="closed_workspace")throw error;closed=true;break;}
 }
 assert.equal(closed,true,"owner GC closes retained native stream state");
-assert.throws(()=>buffered.finalize(),error=>error.code==="closed_workspace");
+assert.throws(()=>buffered.finalize(),error=>error.detail==="closed_workspace");
 progressive.close();buffered.close();

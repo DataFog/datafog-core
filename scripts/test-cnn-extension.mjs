@@ -92,23 +92,23 @@ try{
  const text=fixtures[0].text;
  const rules=await page.evaluate(()=>session.scan("john@example.com",{entities:["EMAIL"]}));assert.equal(rules.findings[0].entityType,"EMAIL");
  assert.equal(await page.evaluate(async()=>{try{await session.scanModel("\ud800");}catch(e){return e.reason;}}),"invalid_unicode");
- assert.equal(await page.evaluate(async()=>{try{await session.scanModel("x".repeat(65537));}catch(e){return e.code;}}),"model_resource_exhausted");
+ assert.equal(await page.evaluate(async()=>{try{await session.scanModel("x".repeat(65537));}catch(e){return e.detail;}}),"model_resource_exhausted");
  passed("rule routing and input limits preserve explicit errors");
- const disabled=await page.evaluate(async text=>{const pending=session.scanModel(text);const settled=pending.then(()=>"unexpected",e=>e.code);const before=session.generation;await session.setEnabled(false);return {settled:await settled,before,after:session.generation,status:session.status,descriptor:session.describe(),result:await session.scan(text)};},text);
+ const disabled=await page.evaluate(async text=>{const pending=session.scanModel(text);const settled=pending.then(()=>"unexpected",e=>e.detail);const before=session.generation;await session.setEnabled(false);return {settled:await settled,before,after:session.generation,status:session.status,descriptor:session.describe(),result:await session.scan(text)};},text);
  assert.equal(disabled.settled,"model_request_cancelled");assert.equal(disabled.after,disabled.before+1);assert.equal(disabled.status,"disabled");assert.equal(disabled.descriptor,undefined);assert(!disabled.result.findings.some(f=>f.entityType==="PERSON"));
  const selected = await page.evaluate(async () => {
    const result=await session.scan("John Smith john@example.com", {entities:["PERSON","ADDRESS","EMAIL"]});
    const onlyModel=await session.scan("John Smith",{entities:["PERSON","ADDRESS"]});
-   let invalid;try{await session.scan("text",{entities:[]});}catch(e){invalid=e.code;}
+   let invalid;try{await session.scan("text",{entities:[]});}catch(e){invalid=e.detail;}
    return {entities:result.findings.map(f=>f.entityType),onlyModel:onlyModel.findings,invalid};
  });
  assert.deepEqual(selected.entities,["EMAIL"]);assert.deepEqual(selected.onlyModel,[]);assert.equal(selected.invalid,"invalid_configuration");
  await page.evaluate(()=>session.setEnabled(true));assert((await page.evaluate(text=>session.scanModel(text),text)).findings.some(f=>f.entityType==="PERSON"));
  passed("toggle cancels old inference, changes generation and restores default CNN on re-enable");
- const corrupt=await page.evaluate(async()=>{const bad=await proof.CorruptSession.open({cnnEnabled:false});let failure;try{await bad.setEnabled(true);}catch(e){failure=e.code;}const failedStatus=bad.status;await bad.setEnabled(false);const recoveredStatus=bad.status;bad.close();return {failure,failedStatus,recoveredStatus};});
+ const corrupt=await page.evaluate(async()=>{const bad=await proof.CorruptSession.open({cnnEnabled:false});let failure;try{await bad.setEnabled(true);}catch(e){failure=e.detail;}const failedStatus=bad.status;await bad.setEnabled(false);const recoveredStatus=bad.status;bad.close();return {failure,failedStatus,recoveredStatus};});
  assert.deepEqual(corrupt,{failure:"model_load_failed",failedStatus:"error",recoveredStatus:"disabled"});
  passed("disabled startup skips weight decoding; corrupt bundled weights fail enabled load and recovery is explicit");
- const close=await page.evaluate(async text=>{const pending=session.scanModel(text).then(()=>"unexpected",e=>e.code);session.close();session.close();let after;try{await session.scanModel(text);}catch(e){after=e.code;}return {pending:await pending,after,status:session.status};},text);
+ const close=await page.evaluate(async text=>{const pending=session.scanModel(text).then(()=>"unexpected",e=>e.detail);session.close();session.close();let after;try{await session.scanModel(text);}catch(e){after=e.detail;}return {pending:await pending,after,status:session.status};},text);
  assert.deepEqual(close,{pending:"model_session_closed",after:"model_session_closed",status:"closed"});
  passed("close revokes pending inference immediately and is idempotent");
  await context.close();context=undefined;page=await launch();

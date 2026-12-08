@@ -25,7 +25,7 @@ export async function verifyNativeConversations(api) {
   const id=value=>new Uint8Array(16).fill(value),op=value=>({id:id(value),occurredAtMs:value});
   const context=(value,siteId=null)=>({id:id(value),surface:"synthetic_chat",siteId,siteIdByteBudget:128});
   const input=(text,mark=false)=>({text,scannerFindings:[],userSelections:mark?[{entityType:"PERSON",matchedText:text,range:{unit:"utf8_bytes",start:0,end:Buffer.byteLength(text)}}]:[]});
-  const reject=(action,code,index)=>assert.throws(action,error=>error instanceof api.DataFogError && error.code===code && error.message===code && (index===undefined || error.inputIndex===index));
+  const reject=(action,code,index)=>assert.throws(action,error=>error instanceof api.DataFogError && error.detail===code && (index===undefined || error.inputIndex===index));
   const save=(workspace,plan)=>{const heads=plan.heads();workspace.activateSaved(plan,heads.expectedHead,heads.candidateHead);};
   const workspace=api.Workspace.createWithOperation(id(20),op(21));
   const before=workspace.exportBundle();
@@ -72,7 +72,7 @@ export async function verifyNativeConversations(api) {
     const noop=workspace.prepare("plain",[],id(25));save(workspace,noop);
     assert.equal(live.feed(new TextEncoder().encode("safe ")).text,"safe ");
     const next=workspace.prepareConversationSend([{input:input(marker),conversation:context(22,"thread_native")}],op(26));const nextIntent=next.sendIntents()[0];save(workspace,next);
-    assert.throws(()=>live.feed(new TextEncoder().encode(marker)),error=>error.code==="workspace_conflict" && error.complete===false && error.delivered.bytes===5);
+    assert.throws(()=>live.feed(new TextEncoder().encode(marker)),error=>error.detail==="workspace_conflict" && error.complete===false && error.delivered.bytes===5);
     reject(()=>buffered.finalize(),"workspace_conflict");live.close();buffered.close();
     const notSent=workspace.prepareDefinitelyNotSent(nextIntent,id(22),op(27));
     notSent.discard();

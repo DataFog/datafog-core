@@ -40,7 +40,7 @@ export function verifyUuid(api, records) {
   equal(api.transform(value,findings,{...config,default:{strategy:'remove'},overrides:{UUID:{strategy:'redact'}},allow:{regex:{UUID:[{pattern:'550e'}]}}}).text,'[UUID]');
   for(const invalid of [null,1,'true',[],{}]) {
     for(const call of [()=>api.scan(value,{detect_uuid:invalid}),()=>api.scanStructured({value},{detect_uuid:invalid})]) {
-      let rejected=false;try{call();}catch(error){rejected=error.code==='invalid_configuration'&&error.path==='/detect_uuid';}
+      let rejected=false;try{call();}catch(error){rejected=error.detail==='invalid_configuration'&&error.path==='/detect_uuid';}
       if(!rejected) throw new Error('UUID invalid configuration accepted');
     }
   }

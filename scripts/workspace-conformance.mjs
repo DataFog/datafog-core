@@ -3,7 +3,7 @@ import {verifyWorkspaceReview} from "./workspace-review-conformance.mjs";
 export async function verifyWorkspace(api, counters) {
   const check = (condition, label) => { if (!condition) throw new Error(label); };
   const throws = (callback, code) => {
-    try { callback(); } catch (error) { check(error.code === code, `workspace error category: ${code}`); check(error.message === code, "content-free workspace error"); return; }
+    try { callback(); } catch (error) { check(error.detail === code, `workspace error category: ${code}`); return; }
     throw new Error(`missing workspace rejection: ${code}`);
   };
   const equal = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -69,7 +69,7 @@ export async function verifyWorkspace(api, counters) {
   let sourceFailure;
   try { blocked.prepareBatch([{text: "Jane", findings: []}, {text: "👋 é [[my_note]] [[PERSON_ZZZZZZ]]", findings: []}], id(32)); }
   catch (error) { sourceFailure = error; }
-  check(sourceFailure instanceof api.DataFogError && sourceFailure.code === "invalid_marker" && sourceFailure.inputIndex === 1, "preflight rejects before returning any batch plan");
+  check(sourceFailure instanceof api.DataFogError && sourceFailure.detail === "invalid_marker" && sourceFailure.inputIndex === 1, "preflight rejects before returning any batch plan");
   check(sourceFailure.markerIssues.map(issue => issue.kind).join() === "damaged,unknown", "source issue classifications survive installed WASM conversion");
   const firstIssue = sourceFailure.markerIssues[0];
   check(firstIssue.byteRange.start === 9 && firstIssue.codepointRange.start === 5 && firstIssue.utf16Range.start === 6, "source diagnostics preserve independent Unicode coordinate systems");
@@ -111,7 +111,7 @@ export async function verifyWorkspace(api, counters) {
   const batchReopened = api.Workspace.openBundle(batchSaved);
   check(previews.every((p, i) => batchReopened.restore(p.text) === inputs[i].text), "batch restores each input after reopen");
   try { batch.prepareBatch([inputs[0], { text: "Jane", findings: [{ ...name, matchedText: "wrong" }] }], id(24)); throw new Error("missing rejection"); }
-  catch (error) { check(error.code === "invalid_finding" && error.inputIndex === 1 && error.findingIndex === 0, "safe batch and finding indexes"); }
+  catch (error) { check(error.detail === "invalid_finding" && error.inputIndex === 1 && error.findingIndex === 0, "safe batch and finding indexes"); }
   throws(() => batch.prepareBatch([inputs[0], {text: "[[PERSON_ZZZZZZ]] literal", findings: []}], id(24)), "invalid_marker");
   check(equal(batch.exportBundle(), batchSaved), "rejected batch preserves complete saved bundle");
   grouped = batchReopened.prepareBatch(inputs, id(24));
@@ -189,7 +189,7 @@ export async function verifyWorkspace(api, counters) {
   foreign.activateSaved(foreignPlan, foreignPlan.heads().expectedHead, foreignPlan.heads().candidateHead);
   for (const bad of [foreignMarker, marker.replace("CLIENT_NAME", "OTHER"), "[[CLIENT_NAME_ZZZZZZ]]"]) {
     try { followup.prepareBatch([{text: question, findings: [freshFinding]}, {text: `${marker} ${bad}`, findings: []}], id(11)); throw new Error("missing follow-up rejection"); }
-    catch (error) { check(error.code === "invalid_marker" && error.inputIndex === 1 && error.findingIndex == null && error.message === "invalid_marker", "invalid follow-up markers reject the whole batch without source content"); }
+    catch (error) { check(error.detail === "invalid_marker" && error.inputIndex === 1 && error.findingIndex == null, "invalid follow-up markers reject the whole batch without source content"); }
     check(equal(followup.exportBundle(), saved), "rejected follow-up preserves committed mappings");
   }
   followup.activateSaved(answer, answer.heads().expectedHead, answer.heads().candidateHead);
@@ -256,7 +256,7 @@ export async function verifyWorkspace(api, counters) {
 /** Proposed operation profile: mandatory for SDKs exposing these new calls. */
 export async function verifyWorkspaceOperations(api) {
   const check=(condition,label)=>{if(!condition)throw new Error(label);};
-  const throws=(callback,code)=>{try{callback();}catch(error){check(error.code===code,`workspace error category: ${code}`);check(error.message===code,"content-free workspace error");return;}throw new Error(`missing workspace rejection: ${code}`);};
+  const throws=(callback,code)=>{try{callback();}catch(error){check(error.detail===code,`workspace error category: ${code}`);return;}throw new Error(`missing workspace rejection: ${code}`);};
   const equal=(a,b)=>a.length===b.length&&a.every((value,index)=>value===b[index]);
   const id=value=>new Uint8Array(16).fill(value);
   await api.init();

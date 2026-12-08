@@ -36,9 +36,9 @@ try {
   await assert.rejects(session.scan('x',{confg:{}}),TypeError);
   await assert.rejects(session.scanModel('x',{config:{}}),TypeError);
   const cancellation=new api.ModelCancellation(); cancellation.cancel();
-  await assert.rejects(session.scanModel('private@example.test',{cancellation}),e=>e.code==='model_cancelled');
+  await assert.rejects(session.scanModel('private@example.test',{cancellation}),e=>e.detail==='model_cancelled');
   const pending=session.scanModel(report.cases[0].text);
-  await assert.rejects(session.scanModel('second'),e=>e.code==='model_busy');
+  await assert.rejects(session.scanModel('second'),e=>e.detail==='model_busy');
   // Rule-only routing proceeds while inference holds the worker.
   const during=await session.scan('second@example.test',{config:{entities:['EMAIL']}});
   assert.equal(during.findings[0].matchedText,'second@example.test');
@@ -46,6 +46,6 @@ try {
 } finally { await session.close(); }
 await session.close();
 assert.deepEqual(session.describe(), report.descriptor);
-await assert.rejects(session.scan(''),e=>e.code==='model_session_closed');
-await assert.rejects(api.ModelSession.open({...config,manifest_sha256:'0'.repeat(64)}),e=>e.code==='model_load_failed');
+await assert.rejects(session.scan(''),e=>e.detail==='model_session_closed');
+await assert.rejects(api.ModelSession.open({...config,manifest_sha256:'0'.repeat(64)}),e=>e.detail==='model_load_failed');
 console.log('Installed Node/Python model results, Unicode, errors and cleanup passed.');

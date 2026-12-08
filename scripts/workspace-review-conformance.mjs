@@ -4,7 +4,7 @@ export function verifyWorkspaceReview(api) {
   const id=n=>new Uint8Array(16).fill(n);
   const f=(text,type,start,end)=>({entityType:type,matchedText:new TextDecoder().decode(new TextEncoder().encode(text).slice(start,end)),range:{unit:"utf8_bytes",start,end}});
   const input=(text,scannerFindings=[],userSelections=[],corrections=[])=>({text,scannerFindings,userSelections,corrections});
-  const reject=(fn,code)=>{try{fn();}catch(error){check(error.code===code,`expected ${code}, got ${error.code}`);return error;}throw new Error(`missing ${code}`);};
+  const reject=(fn,code)=>{try{fn();}catch(error){check(error.detail===code,`expected ${code}, got ${error.detail}`);return error;}throw new Error(`missing ${code}`);};
   const save=(w,p)=>{const h=p.heads();w.activateSaved(p,h.expectedHead,h.candidateHead);};
   const w=api.Workspace.create(id(1),id(2));
   const text="👋 abcdef", scanner=[f(text,"PERSON",5,9)], user=[{...f(text,"CUSTOM",7,11),source:"scanner",needsReview:false}];
@@ -19,7 +19,7 @@ export function verifyWorkspaceReview(api) {
   check(candidate.sources.join()==="user","input channel overrides spoofed display flags");
   for(let n=0;n<40;n++){
     const error=reject(()=>w.prepareReview([input("Jane",[],[f("Jane","PERSON",0,4)]),input(text,scanner,user)],id(3)),"review_conflict");
-    check(error.inputIndex===1 && error.reviewConflicts.length>0 && error.message==="review_conflict","content-free batch error retains ranges");
+    check(error.inputIndex===1 && error.reviewConflicts.length>0 && error.detail==="review_conflict","content-free batch error retains ranges");
   }
   check(JSON.stringify(Array.from(w.exportBundle()))===JSON.stringify(initial),"conflicting requests do not create aliases/state changes");
   reject(()=>w.prepare(text,[...scanner,...user],id(3)),"review_conflict");

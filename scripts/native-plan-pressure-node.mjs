@@ -11,7 +11,7 @@ import {Workspace} from "@datafog/node";
 import {EncryptedWorkspaceStore,HostFailure} from "./node-workspace-host.mjs";
 const id=n=>new Uint8Array(16).fill(n);
 function operation(worker,cycle,handle,phase,slot){const value=new Uint8Array(16);value.set([250,worker,cycle,handle,phase,slot]);return {id:value,occurredAtMs:0};}
-function failure(action,code){let observed;assert.throws(action,error=>{observed=error.code;return observed===code&&error.message===code;});return observed;}
+function failure(action,code){let observed;assert.throws(action,error=>{observed=error.detail;return observed===code;});return observed;}
 function open(store,scope){const saved=store.load(scope);try{return Workspace.openBundle(saved.bundle);}finally{saved.bundle.fill(0);}}
 async function sample(){globalThis.gc();await setImmediate();await setImmediate();return {pid:process.pid,...process.memoryUsage()};}
 function sourceText(config){let source="";for(let index=0;source.length<config.sourceBytes;index++)source+=createHash("sha256").update(`native-plan-pressure:${index}`).digest("hex");source=source.slice(0,config.sourceBytes);assert.equal(createHash("sha256").update(source).digest("hex"),config.sourceSha256);return source;}

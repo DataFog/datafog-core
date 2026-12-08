@@ -97,7 +97,7 @@ for (const [engine, errorPath, reason] of [
   ["gliner2", "/gliner2", "missing_field"],
 ]) {
   await assert.rejects(germanApi.ModelSession.open({...engineConfig, engine}), error =>
-    error.code === "invalid_configuration" && error.path === errorPath &&
+    error.detail === "invalid_configuration" && error.path === errorPath &&
     error.reason === reason && !error.message.includes("private-engine"));
 }
 
@@ -132,7 +132,7 @@ for (const [engine, errorPath, reason] of [
     for (const entities of [[], ["EMAIL", "EMAIL"], ["PERSON"], ["email"], [1], "EMAIL"]) {
       let rejected = false;
       try { scan(selectionText, {entities}); } catch (error) {
-        rejected = error.code === "invalid_configuration" && error.path.startsWith("/entities");
+        rejected = error.detail === "invalid_configuration" && error.path.startsWith("/entities");
       }
       if (!rejected) throw new Error("invalid entity selection accepted");
     }
@@ -240,7 +240,7 @@ const cycle = {}; cycle.self = cycle;
 for (const input of [null, "secret-value", {n:NaN}, {n:Infinity}, {n:2 ** 53}, {n:1n}, {n:undefined}, {n:new Date()}, {n:new Map()}, {n:[,]}, cycle]) {
   let failed = false;
   try { scanStructured(input); } catch (error) {
-    failed = error instanceof DataFogError && error.code === "invalid_configuration" && error.path === "/data" && !error.message.includes("secret-value");
+    failed = error instanceof DataFogError && error.code === "scan.invalid_settings" && error.detail === "invalid_configuration" && error.action === "change_settings" && error.message === "The scan settings aren't valid." && error.path === "/data";
   }
   if (!failed) throw new Error("invalid structured input accepted");
 }
@@ -391,7 +391,7 @@ assert.throws(
   ),
   (error) =>
     error instanceof DataFogError &&
-    error.code === "invalid_finding" &&
+    error.detail === "invalid_finding" &&
     error.reason === "invalid_confidence" &&
     error.path === "/findings/0/confidence" &&
     error.findingIndex === 0,
@@ -431,7 +431,7 @@ assert.throws(
   () => transform(transformText, scan(transformText), pseudonymConfig),
   (error) =>
     error instanceof DataFogError &&
-    error.code === "key_provider_required" &&
+    error.detail === "key_provider_required" &&
     error.path === "/default/key_ref",
 );
 const providerCalls = [];
@@ -463,7 +463,7 @@ await assert.rejects(
   }).scanAndTransform("Email jane@example.com", { transform: pseudonymConfig }),
   (error) =>
     error instanceof DataFogError &&
-    error.code === "invalid_key_material" &&
+    error.detail === "invalid_key_material" &&
     error.path === "/transform/default/key_ref",
 );
 
@@ -475,11 +475,11 @@ assert.equal(providerCalls.length,2);
 const invalidContextData = {first_name:"May"};
 await assert.rejects(
   manager.transformStructured(invalidContextData, scanStructured(invalidContextData).findings, pseudonymConfig, {scope:""}),
-  error => error instanceof DataFogError && error.code === "invalid_configuration",
+  error => error instanceof DataFogError && error.detail === "invalid_configuration",
 );
 await assert.rejects(
   manager.scanAndTransformStructured(invalidContextData, {transform:pseudonymConfig}, {scope:""}),
-  error => error instanceof DataFogError && error.code === "invalid_configuration",
+  error => error instanceof DataFogError && error.detail === "invalid_configuration",
 );
 assert.equal(providerCalls.length,2, "invalid structured context must fail before resolving keys");
 const mutableData = {first_name:"May"};
@@ -546,11 +546,11 @@ const structuredTokens = await tokenManager.scanAndTransformStructured(structure
 const structuredRestored = await tokenManager.restoreStructured(structuredTokens.data, tokenContext);
 assert.deepEqual(structuredRestored.data, structuredOriginal);
 assert.equal(structuredRestored.restorations.length,2);
-await assert.rejects(tokenManager.restoreStructured(structuredTokens.data,{scope:"wrong"}), e => e.code === "token_access_denied");
+await assert.rejects(tokenManager.restoreStructured(structuredTokens.data,{scope:"wrong"}), e => e.detail === "token_access_denied");
 const invalidStructured = scanStructured(structuredOriginal).findings;
 invalidStructured[1].finding.byteRange.end = 999;
 const callsBefore = tokenCounter;
-await assert.rejects(tokenManager.transformStructured(structuredOriginal,invalidStructured,{default:{strategy:"tokenize",token_ref:"names"}},tokenContext), e => e.code === "invalid_finding" && e.findingIndex === 1);
+await assert.rejects(tokenManager.transformStructured(structuredOriginal,invalidStructured,{default:{strategy:"tokenize",token_ref:"names"}},tokenContext), e => e.detail === "invalid_finding" && e.findingIndex === 1);
 assert.equal(tokenCounter,callsBefore);
 const restored = await tokenManager.restore(tokenized.text, tokenContext);
 assert.equal(restored.text, "👋 jane@example.com jane@example.com");
@@ -568,11 +568,11 @@ for (const record of restored.restorations) {
 }
 await assert.rejects(
   tokenManager.restore(tokenized.text, { scope: "tenant/b" }),
-  (error) => error instanceof DataFogError && error.code === "token_access_denied",
+  (error) => error instanceof DataFogError && error.detail === "token_access_denied",
 );
 await assert.rejects(
   tokenManager.restore("DFTOKENv2(3):abc", tokenContext),
-  (error) => error instanceof DataFogError && error.code === "unsupported_token_version",
+  (error) => error instanceof DataFogError && error.detail === "unsupported_token_version",
 );
 
 assert.throws(
@@ -677,9 +677,10 @@ void pseudonymized;
 
 import { discoverFields, scanStructured, transformStructured, scanAndTransformStructured, type StructuredScanResult, type StructuredTransformResult } from "@datafog/node";
 import {Workspace, type WorkspaceFinding, type WorkspaceHead, type WorkspaceReviewResult, type WorkspacePolicy, type PreparedWorkspaceChange, workspaceByteRangeFromUtf16} from "@datafog/node";
-const workspaceErrorCodes: readonly import("@datafog/node").DataFogErrorCode[] = ["closed_workspace", "inactive_plan", "workspace_conflict", "invalid_finding", "invalid_encoding", "inactive_stream", "review_conflict", "invalid_batch", "invalid_marker", "invalid_snapshot", "invalid_operation_id", "invalid_policy", "resource_limit", "invalid_operation", "operation_reused"];
-function isWorkspacePolicyFailure(error: import("@datafog/node").DataFogError): boolean { return error.code === "invalid_policy"; }
-void workspaceErrorCodes; void isWorkspacePolicyFailure;
+const workspaceErrorCodes: readonly import("@datafog/node").DataFogErrorCode[] = ["vault.closed", "vault.changed_elsewhere", "vault.full", "vault.unreadable", "scan.input_too_large", "review.overlapping_findings", "internal.invalid_request", "internal.unexpected"];
+const workspaceErrorActions: readonly import("@datafog/node").DataFogErrorAction[] = ["reload", "retry", "edit_text", "report_issue", "none"];
+function isWorkspacePolicyFailure(error: import("@datafog/node").DataFogError): boolean { return error.detail === "invalid_policy"; }
+void workspaceErrorCodes; void workspaceErrorActions; void isWorkspacePolicyFailure;
 const missingInputIndex: import("@datafog/node").DataFogError["inputIndex"] = null;
 const missingFindingIndex: import("@datafog/node").DataFogError["findingIndex"] = null;
 void missingInputIndex; void missingFindingIndex;
@@ -698,7 +699,7 @@ const scopedReport: import("@datafog/node").WorkspaceRestoreReport=timed.restore
 const scopedBuffered=timed.bufferedRestoreInConversation(new Uint8Array(16),"utf16");scopedBuffered.feedUtf16(new Uint16Array());scopedBuffered.finalize();scopedBuffered.close();
 const scopedProgressive=timed.progressiveRestoreInConversation(new Uint8Array(16));scopedProgressive.feed(new Uint8Array());scopedProgressive.finalize();scopedProgressive.close();
 const scopedIssue: import("@datafog/node").WorkspaceMarkerIssue["kind"]="not_issued_in_conversation";
-const sendError: import("@datafog/node").DataFogErrorCode="conversation_pending";
+const sendError: import("@datafog/node").DataFogErrorCode="internal.invalid_request";
 const sendKind: import("@datafog/node").WorkspaceOperationRecord["kind"]="send_confirmed";
 // @ts-expect-error First-chat null is explicit and required.
 const missingBinding: import("@datafog/node").WorkspaceConversation={id:new Uint8Array(16),surface:"synthetic",siteIdByteBudget:128};
@@ -812,6 +813,13 @@ let platformTarball;
 const suppliedTarball = process.argv.indexOf("--tarball");
 const suppliedPlatform = process.argv.indexOf("--platform-tarball");
 
+
+// The package ships its own copy of Core's error catalog.
+assert.equal(
+  readFileSync(path.join(nodePackage, "errors.json"), "utf8"),
+  readFileSync(path.join(root, "crates", "core", "errors.json"), "utf8"),
+  "node errors.json must match crates/core/errors.json",
+);
 try {
   if (!process.argv.includes("--prebuilt")) {
     run("npm", ["run", "build"], nodePackage);
