@@ -19,7 +19,7 @@ class ConversationTests(unittest.TestCase):
     def tearDown(self): self.workspace.close()
     def error(self, code, call):
         with self.assertRaises(DataFogWorkspaceError) as caught: call()
-        self.assertEqual((caught.exception.code, str(caught.exception)), (code, code))
+        self.assertEqual(caught.exception.detail, code)
         return caught.exception
     def send(self, logical, text, preparation, confirmation, site):
         w = self.workspace

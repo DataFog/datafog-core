@@ -135,7 +135,7 @@ def verify_coverage_conflicts() -> None:
             try:
                 operation()
             except DataFogFindingError as error:
-                assert error.code == "review_conflict" and error.finding_index == index
+                assert error.detail == "review_conflict" and error.finding_index == index
                 assert "abcdef" not in str(error)
             else:
                 raise AssertionError("crossing findings returned partial output")
@@ -155,7 +155,7 @@ def verify_coverage_conflicts() -> None:
                 lambda: manager.transform_structured({"z":text}, [StructuredFinding("/z", f) for f in [first, second]], {"default":strategy}, {"scope":"synthetic"}),
             ]:
                 try: await operation()
-                except DataFogFindingError as error: assert error.code == "review_conflict"
+                except DataFogFindingError as error: assert error.detail == "review_conflict"
                 else: raise AssertionError("provider-backed conflict returned output")
     asyncio.run(verify_providers())
     assert provider.calls == 0
@@ -264,7 +264,7 @@ def verify_structured() -> None:
         try:
             scan_structured(data)
         except DataFogConfigurationError as error:
-            assert error.code == "invalid_configuration"
+            assert error.detail == "invalid_configuration"
             assert error.path == "/data"
             assert "secret-value" not in str(error)
         else:
@@ -290,7 +290,7 @@ def verify_text_selection() -> None:
         try:
             scan(text, {"entities": entities})
         except DataFogConfigurationError as error:
-            assert error.code == "invalid_configuration"
+            assert error.detail == "invalid_configuration"
             assert error.path.startswith("/entities")
         else:
             raise AssertionError(f"invalid selection accepted: {entities!r}")
@@ -431,7 +431,7 @@ def main() -> None:
                 {"transform": {"default": invalid_config}},
             )
         except DataFogConfigurationError as error:
-            assert error.code == "invalid_configuration"
+            assert error.detail == "invalid_configuration"
             assert error.path.startswith("/transform/default")
         else:
             raise AssertionError(f"invalid configuration was accepted: {invalid_config}")
@@ -447,7 +447,7 @@ def main() -> None:
     try:
         transform(text, [invalid], {"default": {"strategy": "redact"}})
     except DataFogFindingError as error:
-        assert error.code == "invalid_finding"
+        assert error.detail == "invalid_finding"
         assert error.reason == "invalid_confidence"
         assert error.path == "/findings/0/confidence"
         assert error.finding_index == 0
@@ -487,7 +487,7 @@ def main() -> None:
     try:
         transform(text, scan(text), pseudonym_config)
     except DataFogKeyProviderError as error:
-        assert error.code == "key_provider_required"
+        assert error.detail == "key_provider_required"
         assert error.path == "/default/key_ref"
     else:
         raise AssertionError("providerless pseudonymization was accepted")
@@ -525,7 +525,7 @@ def main() -> None:
     try:
         asyncio.run(provider_transform(Provider(b"short")))
     except DataFogKeyProviderError as error:
-        assert error.code == "invalid_key_material"
+        assert error.detail == "invalid_key_material"
         assert error.path == "/transform/default/key_ref"
     else:
         raise AssertionError("invalid provider key material was accepted")
@@ -597,7 +597,7 @@ def main() -> None:
         try:
             await manager.restore_structured(tokens.data,{"scope":"wrong"})
         except DataFogKeyProviderError as error:
-            assert error.code == "token_access_denied"
+            assert error.detail == "token_access_denied"
         else:
             raise AssertionError("wrong scope was accepted")
     asyncio.run(structured_round_trip())
@@ -626,7 +626,7 @@ def main() -> None:
         try:
             await manager.restore(tokenized.text, {"scope": "tenant/b"})
         except DataFogKeyProviderError as error:
-            assert error.code == "token_access_denied"
+            assert error.detail == "token_access_denied"
         else:
             raise AssertionError("wrong-scope restoration was accepted")
 
@@ -647,7 +647,7 @@ def main() -> None:
     try:
         transform(text, scan(text), {"default": object()})
     except DataFogConfigurationError as error:
-        assert error.code == "invalid_configuration"
+        assert error.detail == "invalid_configuration"
         assert error.reason == "invalid_type"
         assert error.path == "/default"
     else:

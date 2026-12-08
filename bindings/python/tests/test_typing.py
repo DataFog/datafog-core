@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from datafog_core import (
         _TransformationConfig, _JsonDocument, _TokenizeItem, _TokenizeResult,
         _RestoreItem, _RestoreResult, _ResolvedKey, _Capabilities,
+        _ErrorCode, _ErrorAction,
     )
 
 assert_type(__version__, str)
@@ -117,7 +118,9 @@ async def use_manager() -> None:
     assert_type(restored_data.restorations[0].restoration, Restoration)
 
 for error in (DataFogConfigurationError(), DataFogFindingError(), DataFogInternalError(), DataFogKeyProviderError()):
-    assert_type(error.code, str)
+    assert_type(error.code, _ErrorCode)
+    assert_type(error.detail, str)
+    assert_type(error.action, _ErrorAction)
     assert_type(error.reason, str | None)
     assert_type(error.path, str | None)
     assert_type(error.finding_index, int | None)

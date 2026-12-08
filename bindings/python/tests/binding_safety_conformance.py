@@ -25,7 +25,7 @@ def verify_config_limits():
             try:
                 operation()
             except df.DataFogConfigurationError as error:
-                assert error.code == "invalid_configuration"
+                assert error.detail == "invalid_configuration"
                 assert error.reason == "invalid_type"
             else:
                 raise AssertionError("cyclic/deep configuration was accepted")
@@ -41,7 +41,7 @@ def verify_native_objects():
         try:
             df.panic_probe()
         except df.DataFogInternalError as error:
-            assert error.code == "internal_error"
+            assert error.detail == "internal_error"
         else:
             raise AssertionError("deprecated panic helper returned")
         assert len(recorded) == 1 and recorded[0].category is DeprecationWarning
@@ -103,7 +103,7 @@ async def verify_provider_contracts():
         try:
             await asyncio.wait_for(operation(), 2)
         except df.DataFogKeyProviderError as error:
-            assert error.code in {"key_provider_error", "token_provider_error"}
+            assert error.detail in {"key_provider_error", "token_provider_error"}
         else:
             raise AssertionError("synchronous provider was accepted")
 
@@ -115,7 +115,7 @@ from datafog_core import DataFogInternalError
 try:
     _panic_probe()
 except DataFogInternalError as error:
-    assert str(error) == 'unexpected Rust panic probe failure'
+    assert str(error) == 'An unexpected error has occurred.'
 else:
     raise AssertionError('missing panic conversion')
 """], capture_output=True, text=True, timeout=15)

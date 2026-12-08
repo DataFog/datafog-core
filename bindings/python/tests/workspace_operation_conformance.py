@@ -27,7 +27,7 @@ class WorkspaceOperationTests(unittest.TestCase):
     def tearDown(self): self.workspace.close()
     def error(self, code, call):
         with self.assertRaises(DataFogWorkspaceError) as caught: call()
-        self.assertEqual((caught.exception.code, str(caught.exception)), (code, code))
+        self.assertEqual(caught.exception.detail, code)
         return caught.exception
 
     def test_all_operation_methods_are_native_and_creation_records_only_known_time(self):

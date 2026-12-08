@@ -162,10 +162,9 @@ def verify_rust_panic_becomes_internal_error():
         _panic_probe()
     except DataFogInternalError as error:
         assert isinstance(error, RuntimeError)
-        assert error.code == "internal_error"
-        assert str(error) == (
-            "unexpected Rust panic probe failure"
-        )
+        assert error.code == "internal.unexpected"
+        assert error.detail == "internal_error"
+        assert str(error) == "An unexpected error has occurred."
     else:
         raise AssertionError("panic_probe did not raise DataFogInternalError")
 

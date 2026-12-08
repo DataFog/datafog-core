@@ -59,8 +59,7 @@ class WorkspaceTests(unittest.TestCase):
     def error(self, code, operation):
         with self.assertRaises(DataFogWorkspaceError) as caught: operation()
         error = caught.exception
-        self.assertEqual(error.code, code)
-        self.assertEqual(str(error), code)
+        self.assertEqual(error.detail, code)
         return error
     def test_candidate_save_reopen_and_strict_restoration(self):
         w = self.workspace
@@ -219,7 +218,7 @@ class WorkspaceTests(unittest.TestCase):
                 p=w.prepare("Jane",[f],public_id(3));p.discard()
                 def reenter():
                     try:p.expected_head()
-                    except DataFogWorkspaceError as error:assert error.code=="inactive_plan"
+                    except DataFogWorkspaceError as error:assert error.detail=="inactive_plan"
                 def trigger():p.preview()
                 expected="inactive_plan"
             """,
@@ -268,7 +267,7 @@ DataFogWorkspaceError.__init__=hooked_init
 json.loads=decoder_must_not_run
 try:
     try:trigger()
-    except DataFogWorkspaceError as error:assert error.code==expected
+    except DataFogWorkspaceError as error:assert error.detail==expected
     else:raise AssertionError("missing canonical workspace error")
 finally:
     DataFogWorkspaceError.__init__=original_init

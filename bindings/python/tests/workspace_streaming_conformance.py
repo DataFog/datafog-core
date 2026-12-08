@@ -35,7 +35,7 @@ class StreamingTests(unittest.TestCase):
     def error(self, code, action, delivered=None):
         with self.assertRaises(DataFogWorkspaceError) as caught: action()
         error = caught.exception
-        self.assertEqual(error.code, code)
+        self.assertEqual(error.detail, code)
         if delivered is not None:
             self.assertIsInstance(error, DataFogWorkspaceStreamError)
             self.assertEqual(error.delivered, delivered)
@@ -133,7 +133,7 @@ DataFogWorkspaceStreamError.__init__=reenter
 json.loads=lambda *a,**k:(_ for _ in ()).throw(AssertionError("dynamic json callback"))
 try:s.feed(b"[[PERSON_BAD]]")
 except DataFogWorkspaceStreamError as error:
-    assert error.code=="invalid_marker" and error.delivered["bytes"]==7 and error.complete is False
+    assert error.detail=="invalid_marker" and error.delivered["bytes"]==7 and error.complete is False
 else:raise AssertionError("missing failure")
 assert entered and s.feed(b"after.")["text"]=="after."
 print("stream reentry passed")

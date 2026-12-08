@@ -70,7 +70,7 @@ def verify():
         try:
             call()
         except api.DataFogConfigurationError as error:
-            assert error.code == "invalid_configuration"
+            assert error.detail == "invalid_configuration"
             assert error.reason == "invalid_value"
             assert error.path == path
         else:
