@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodePackage = path.join(root, "bindings", "node");
@@ -819,6 +819,11 @@ assert.equal(
   readFileSync(path.join(nodePackage, "errors.json"), "utf8"),
   readFileSync(path.join(root, "crates", "core", "errors.json"), "utf8"),
   "node errors.json must match crates/core/errors.json",
+);
+assert.deepEqual(
+  (await import(pathToFileURL(path.join(nodePackage, "errors.js")).href)).default,
+  JSON.parse(readFileSync(path.join(root, "crates", "core", "errors.json"), "utf8")),
+  "node errors.js must match crates/core/errors.json",
 );
 try {
   if (!process.argv.includes("--prebuilt")) {

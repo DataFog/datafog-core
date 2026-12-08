@@ -8,7 +8,7 @@ const output = path.resolve(process.argv[2]);
 const manifest = JSON.parse(readFileSync(path.join(output, 'manifest.json'), 'utf8'));
 if (manifest.manifest_version !== 3) throw Error('Expected an already built Manifest V3 extension');
 const packages = {
-  wasm: {version, files: ['index.js', 'dist/datafog_wasm.js', 'dist/datafog_wasm_bg.wasm', 'cnn/index.js', 'cnn/worker.js', 'cnn/workspace.mjs']},
+  wasm: {version, files: ['index.js', 'errors.js', 'dist/datafog_wasm.js', 'dist/datafog_wasm_bg.wasm', 'cnn/index.js', 'cnn/worker.js', 'cnn/workspace.mjs']},
   'core-sqlite-browser': {version, files: ['index.mjs', 'binding.mjs', 'vault.mjs', 'credentials.mjs', 'worker.mjs', 'vendor/sqlite3.mjs', 'vendor/sqlite3.wasm']},
   'core-fogvault-browser': {version, files: ['index.mjs', 'binding.mjs']},
   'fogvault-browser': {version: '0.1.0', files: ['dist/client.mjs']},

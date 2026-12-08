@@ -1,4 +1,4 @@
-import catalog from "./errors.json" with { type: "json" };
+import catalog from "./errors.js";
 import initWasm, {
   transform_structured as nativeTransformStructured,
   scan_and_transform_structured as nativeScanAndTransformStructured,
