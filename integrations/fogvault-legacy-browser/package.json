@@ -19,6 +19,7 @@
     "index.mjs",
     "index.d.ts",
     "error.mjs",
+    "errors.js",
     "backup-read.mjs",
     "vault-read.mjs",
     "kdf-worker.mjs",

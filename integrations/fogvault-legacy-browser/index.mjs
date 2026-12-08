@@ -3,7 +3,7 @@ import {openBackup,MAX_BACKUP_BYTES} from './backup-read.mjs';
 import {LegacyImportError} from './error.mjs';
 export {LegacyImportError};
 const construct=Symbol('authenticated legacy session'),states=new WeakMap();
-const fail=code=>{throw new LegacyImportError(code);};
+const fail=detail=>{throw new LegacyImportError(detail);};
 const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const typedPrototype=Object.getPrototypeOf(Uint8Array.prototype);
 const bufferOf=Object.getOwnPropertyDescriptor(typedPrototype,'buffer').get;
@@ -35,23 +35,23 @@ export class LegacyBackupImport {
   if(!['password','recovery'].includes(method))fail('invalid_credentials');
   if(typeof credential!=='string'||!credential.isWellFormed()||credential.length>1024)fail('invalid_credentials');
   const wantedNamespace=expectedNamespace===undefined?undefined:bytes(expectedNamespace,16),wantedHead=expectedHead===undefined?undefined:head(expectedHead);
-  if(signal?.aborted)fail('cancelled');
+  if(signal?.aborted)fail('import_cancelled');
   const source=bytes(archive),controller=new AbortController();
   const s={Workspace,controller,signal,closed:false,busy:false,bundle:null,vault:null};
   s.abort=()=>{void closeState(s);};
   signal?.addEventListener('abort',s.abort,{once:true});
   let opened,workspace;
   try{
-   if(signal?.aborted){s.abort();fail('cancelled');}
+   if(signal?.aborted){s.abort();fail('import_cancelled');}
    opened=await openBackup(source,credential,method,controller.signal);
-   if(s.closed||controller.signal.aborted)fail('cancelled');
+   if(s.closed||controller.signal.aborted)fail('import_cancelled');
    workspace=Workspace.openBundle(opened.bundle);
    const namespace=bytes(workspace.namespace(),16),saved=head(workspace.head());
    if(!same(namespace,opened.vault.workspaceId)||saved.revision!==opened.record.head.revision||!same(saved.commitId,opened.record.head.commitId)
       ||wantedNamespace&&!same(namespace,wantedNamespace)||wantedHead&&(saved.revision!==wantedHead.revision||!same(saved.commitId,wantedHead.commitId)))fail('binding_mismatch');
    s.namespace=namespace;s.head=saved;s.exportedAt=opened.exportedAt;s.counts=workspace.counts();s.bundle=opened.bundle;
    return new LegacyBackupImport(construct,s);
-  }catch(error){opened?.bundle.fill(0);await closeState(s);throw error instanceof LegacyImportError?error:new LegacyImportError(error.detail??error.code??'invalid_backup');}
+  }catch(error){opened?.bundle.fill(0);await closeState(s);throw error instanceof LegacyImportError?error:new LegacyImportError(error.detail??'invalid_backup',error.code);}
   finally{workspace?.close();source.fill(0);}
  }
  preview(){const s=state(this);return {exportedAt:s.exportedAt,namespace:Uint8Array.from(s.namespace),head:structuredClone(s.head),counts:structuredClone(s.counts)};}
@@ -62,10 +62,10 @@ export class LegacyBackupImport {
   try{
    owner=await FogVaultWorkspace.importAuthenticatedBundle({Workspace:s.Workspace,vault,recordId:record,bundle:s.bundle,
     expectedNamespace:s.namespace,expectedHead:s.head,operationId:operation,requestId:request,approved:true});
-   if(s.closed||s.controller.signal.aborted){await owner.close();fail('cancelled');}
+   if(s.closed||s.controller.signal.aborted){await owner.close();fail('import_cancelled');}
    s.vault=null;await closeState(s);return owner;
   }catch(error){
-   const uncertain=s.closed||s.controller.signal.aborted||['OutcomeUnknown','outcome_unknown','invalid_save_confirmation'].includes(error?.detail??error?.code);
+   const uncertain=s.closed||s.controller.signal.aborted||['outcome_unknown','invalid_save_confirmation'].includes(error?.detail);
    const cleanupSucceeded=await closeState(s);
    if(uncertain||!cleanupSucceeded||s.cleanupFailed){const failure=new LegacyImportError('import_requires_reopen');failure.requestId=request.slice();failure.requiresReopen=true;if(s.cleanupFailed)failure.cleanupFailed=true;throw failure;}
    throw error;

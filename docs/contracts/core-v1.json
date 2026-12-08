@@ -470,7 +470,7 @@
     "LegacyImportError"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "8fdf3addb03592d9a64f00fc6c8b38967dc35d3f5d42fd717e3c76d6c5a64ad3"
+   "declarationsSha256": "3e27dd80e77b76426546c3ceaddfb63e430a6c1464c41e6156149c0cc2d1bcbc"
   },
   "fogvault-python": {
    "runtime": "integrations/fogvault-python/src/lib.rs",
