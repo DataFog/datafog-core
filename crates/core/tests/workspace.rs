@@ -594,7 +594,7 @@ fn batch_limits_are_aggregate_and_ranges_remain_local_to_each_input() {
             .err()
             .unwrap()
             .code,
-        ErrorCode::ResourceLimit
+        ErrorCode::InputLimit
     );
     let text = "x".repeat(MAX_SOURCE_BYTES / 2 + 1);
     let too_large = [
@@ -608,7 +608,7 @@ fn batch_limits_are_aggregate_and_ranges_remain_local_to_each_input() {
         },
     ];
     let failure = workspace.prepare_batch(&too_large, [3; 16]).err().unwrap();
-    assert_eq!(failure.code, ErrorCode::ResourceLimit);
+    assert_eq!(failure.code, ErrorCode::InputLimit);
     assert_eq!(failure.input_index, Some(1));
     let repeated = vec![first[0].clone(); MAX_FINDINGS / 2 + 1];
     let too_many_findings = [
@@ -627,7 +627,7 @@ fn batch_limits_are_aggregate_and_ranges_remain_local_to_each_input() {
             .err()
             .unwrap()
             .code,
-        ErrorCode::ResourceLimit
+        ErrorCode::InputLimit
     );
 }
 
@@ -866,8 +866,8 @@ fn versioned_counter_fixtures_preserve_uint64_values_and_fail_closed_on_overflow
         let next = workspace.prepare("John", &[finding], [4; 16]);
         let recovery = workspace.prepare_recovery([5; 16]);
         if name == "maximum" {
-            assert_eq!(next.err().unwrap().code, ErrorCode::ResourceLimit);
-            assert_eq!(recovery.err().unwrap().code, ErrorCode::ResourceLimit);
+            assert_eq!(next.err().unwrap().code, ErrorCode::ArithmeticLimit);
+            assert_eq!(recovery.err().unwrap().code, ErrorCode::CapacityLimit);
         } else {
             assert_eq!(
                 next.unwrap().candidate_head().unwrap().revision,

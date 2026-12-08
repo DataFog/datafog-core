@@ -34,6 +34,7 @@ pub use review::{
 
 pub use recall::{RecallFinding, RecallResult};
 
+use crate::errors::Code;
 use crate::{Finding, TextIndex, TextRange, TransformationConfig, TransformationStrategy};
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
@@ -65,6 +66,8 @@ pub struct Head {
     pub commit_id: PublicId,
 }
 
+/// Specific reason for a workspace failure, reported as the error's `detail`.
+/// [`ErrorCode::code`] gives the catalog code that tools act on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ErrorCode {
     ClosedWorkspace,
@@ -79,6 +82,16 @@ pub enum ErrorCode {
     InvalidSnapshot,
     InvalidId,
     InvalidPolicy,
+    /// Caller input is over a size limit.
+    InputLimit,
+    /// The vault would be over a size limit.
+    CapacityLimit,
+    /// A requested page or range is out of bounds.
+    RangeLimit,
+    /// A counter overflowed or memory couldn't be allocated.
+    ArithmeticLimit,
+    /// Not yet classified; only the bindings still raise it, until they move
+    /// to the specific limits above.
     ResourceLimit,
     InvalidOperation,
     OperationReused,
@@ -89,6 +102,32 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
+    pub const ALL: [Self; 23] = [
+        Self::ClosedWorkspace,
+        Self::InactivePlan,
+        Self::WorkspaceConflict,
+        Self::InvalidFinding,
+        Self::InvalidEncoding,
+        Self::InactiveStream,
+        Self::ReviewConflict,
+        Self::InvalidBatch,
+        Self::InvalidMarker,
+        Self::InvalidSnapshot,
+        Self::InvalidId,
+        Self::InvalidPolicy,
+        Self::InputLimit,
+        Self::CapacityLimit,
+        Self::RangeLimit,
+        Self::ArithmeticLimit,
+        Self::ResourceLimit,
+        Self::InvalidOperation,
+        Self::OperationReused,
+        Self::InvalidConversation,
+        Self::ConversationUnknown,
+        Self::ConversationPending,
+        Self::InvalidSendIntent,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::ClosedWorkspace => "closed_workspace",
@@ -103,13 +142,45 @@ impl ErrorCode {
             Self::InvalidSnapshot => "invalid_snapshot",
             Self::InvalidId => "invalid_operation_id",
             Self::InvalidPolicy => "invalid_policy",
-            Self::ResourceLimit => "resource_limit",
+            Self::InputLimit
+            | Self::CapacityLimit
+            | Self::RangeLimit
+            | Self::ArithmeticLimit
+            | Self::ResourceLimit => "resource_limit",
             Self::InvalidOperation => "invalid_operation",
             Self::OperationReused => "operation_reused",
             Self::InvalidConversation => "invalid_conversation",
             Self::ConversationUnknown => "conversation_unknown",
             Self::ConversationPending => "conversation_pending",
             Self::InvalidSendIntent => "invalid_send_intent",
+        }
+    }
+
+    /// Catalog code for this failure.
+    pub fn code(self) -> Code {
+        match self {
+            Self::ClosedWorkspace => Code::VaultClosed,
+            Self::WorkspaceConflict => Code::VaultChangedElsewhere,
+            Self::ReviewConflict => Code::ReviewOverlappingFindings,
+            Self::InvalidMarker => Code::PlaceholderInvalid,
+            Self::InvalidSnapshot => Code::VaultUnreadable,
+            Self::InvalidPolicy => Code::ScanInvalidSettings,
+            Self::InputLimit => Code::ScanInputTooLarge,
+            Self::CapacityLimit => Code::VaultFull,
+            Self::ArithmeticLimit | Self::ResourceLimit => Code::InternalUnexpected,
+            Self::InactivePlan
+            | Self::InvalidFinding
+            | Self::InvalidEncoding
+            | Self::InactiveStream
+            | Self::InvalidBatch
+            | Self::InvalidId
+            | Self::RangeLimit
+            | Self::InvalidOperation
+            | Self::OperationReused
+            | Self::InvalidConversation
+            | Self::ConversationUnknown
+            | Self::ConversationPending
+            | Self::InvalidSendIntent => Code::InternalInvalidRequest,
         }
     }
 }
@@ -555,7 +626,7 @@ impl Workspace {
             return Err(error(ErrorCode::InvalidBatch));
         }
         if inputs.len() > MAX_INPUTS {
-            return Err(error(ErrorCode::ResourceLimit));
+            return Err(error(ErrorCode::InputLimit));
         }
         let mut total_bytes = 0usize;
         let mut total_findings = 0usize;
@@ -569,7 +640,7 @@ impl Workspace {
                     .saturating_add(input.user_selections.len())
                     .saturating_add(input.corrections.len());
                 if total_bytes > MAX_SOURCE_BYTES || total_findings > MAX_FINDINGS {
-                    return Err(error(ErrorCode::ResourceLimit));
+                    return Err(error(ErrorCode::InputLimit));
                 }
                 let result = self.review(*input)?;
                 total_findings =
@@ -580,7 +651,7 @@ impl Workspace {
                     ));
                 finding_bytes = finding_bytes.saturating_add(result.finding_bytes);
                 if total_findings > MAX_FINDINGS || finding_bytes > MAX_BUNDLE_BYTES {
-                    return Err(error(ErrorCode::ResourceLimit));
+                    return Err(error(ErrorCode::InputLimit));
                 }
                 if !result.conflicts.is_empty() {
                     let mut failure = error(ErrorCode::ReviewConflict);
@@ -637,7 +708,7 @@ impl Workspace {
                 .head
                 .revision
                 .checked_add(1)
-                .ok_or_else(|| error(ErrorCode::ResourceLimit))?,
+                .ok_or_else(|| error(ErrorCode::CapacityLimit))?,
             commit_id: operation_id,
         };
         candidate.record_operation(OperationRecord {
@@ -693,7 +764,7 @@ impl Workspace {
             return Err(error(ErrorCode::InvalidBatch));
         }
         if inputs.len() > MAX_INPUTS {
-            return Err(error(ErrorCode::ResourceLimit));
+            return Err(error(ErrorCode::InputLimit));
         }
         let mut source_bytes = 0usize;
         let mut finding_count = 0usize;
@@ -702,7 +773,7 @@ impl Workspace {
             finding_count = finding_count.saturating_add(input.findings.len());
             if source_bytes > MAX_SOURCE_BYTES || finding_count > MAX_FINDINGS {
                 return Err(WorkspaceError {
-                    code: ErrorCode::ResourceLimit,
+                    code: ErrorCode::InputLimit,
                     input_index: Some(input_index),
                     marker_issues: Vec::new(),
                     review_conflicts: Vec::new(),
@@ -742,7 +813,7 @@ impl Workspace {
             output_bytes = output_bytes.saturating_add(preview.text.len());
             if output_bytes > MAX_BUNDLE_BYTES {
                 return Err(WorkspaceError {
-                    code: ErrorCode::ResourceLimit,
+                    code: ErrorCode::InputLimit,
                     input_index: Some(input_index),
                     marker_issues: Vec::new(),
                     review_conflicts: Vec::new(),
@@ -757,7 +828,7 @@ impl Workspace {
                     .head
                     .revision
                     .checked_add(1)
-                    .ok_or_else(|| error(ErrorCode::ResourceLimit))?,
+                    .ok_or_else(|| error(ErrorCode::CapacityLimit))?,
                 commit_id: operation_id,
             };
             candidate.record_operation(OperationRecord {
@@ -844,7 +915,7 @@ impl Workspace {
             };
             if !candidate.entries.contains_key(&identity) {
                 if candidate.entries.len() >= MAX_ENTRIES {
-                    return Err(error(ErrorCode::ResourceLimit));
+                    return Err(error(ErrorCode::CapacityLimit));
                 }
                 let counter = candidate
                     .counters
@@ -852,7 +923,7 @@ impl Workspace {
                     .copied()
                     .unwrap_or(0)
                     .checked_add(1)
-                    .ok_or_else(|| error(ErrorCode::ResourceLimit))?;
+                    .ok_or_else(|| error(ErrorCode::ArithmeticLimit))?;
                 let code = issue_code(
                     candidate.namespace,
                     operation_id,
@@ -976,7 +1047,7 @@ fn restore_report_scoped(
     context: Option<usize>,
 ) -> Result<RestoreReport> {
     if text.len() > MAX_BUNDLE_BYTES {
-        return Err(error(ErrorCode::ResourceLimit));
+        return Err(error(ErrorCode::InputLimit));
     }
     let lookup = marker_lookup(state);
     let spans = marker_spans(text)?;
@@ -1149,7 +1220,7 @@ fn marker_spans(text: &str) -> Result<Vec<MarkerSpan>> {
         }
         spans
             .try_reserve(1)
-            .map_err(|_| error(ErrorCode::ResourceLimit))?;
+            .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
         spans.push(MarkerSpan {
             range: TextRange {
                 start,
@@ -1174,7 +1245,7 @@ fn marker_issues(
     let mut push = |kind, range| {
         problems
             .try_reserve(1)
-            .map_err(|_| error(ErrorCode::ResourceLimit))?;
+            .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
         problems.push((kind, range));
         Ok(())
     };
@@ -1217,7 +1288,7 @@ fn committed_marker_ranges(
     let spans = marker_spans(text)?;
     let issues = marker_issues(text, &spans, committed, |_| false)?;
     if issues.len() > MAX_FINDINGS {
-        return Err(error(ErrorCode::ResourceLimit));
+        return Err(error(ErrorCode::InputLimit));
     }
     if !issues.is_empty() {
         let mut failure = error(ErrorCode::InvalidMarker);
@@ -1295,11 +1366,11 @@ fn issue_code(
             return Ok(code);
         }
     }
-    Err(error(ErrorCode::ResourceLimit))
+    Err(error(ErrorCode::CapacityLimit))
 }
 fn source_limit(text: &str) -> Result<()> {
     if text.len() > MAX_SOURCE_BYTES {
-        Err(error(ErrorCode::ResourceLimit))
+        Err(error(ErrorCode::InputLimit))
     } else {
         Ok(())
     }
@@ -1310,11 +1381,11 @@ fn append(output: &mut String, value: &str) -> Result<()> {
         .checked_add(value.len())
         .is_none_or(|n| n > MAX_BUNDLE_BYTES)
     {
-        return Err(error(ErrorCode::ResourceLimit));
+        return Err(error(ErrorCode::InputLimit));
     }
     output
         .try_reserve(value.len())
-        .map_err(|_| error(ErrorCode::ResourceLimit))?;
+        .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
     output.push_str(value);
     Ok(())
 }
@@ -1373,9 +1444,9 @@ fn adapt_findings<'a>(
         }
         total_bytes = total_bytes
             .checked_add(finding.matched_text.len())
-            .ok_or_else(|| error(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| error(ErrorCode::ArithmeticLimit))?;
         if total_bytes > MAX_BUNDLE_BYTES {
-            return Err(error(ErrorCode::ResourceLimit));
+            return Err(error(ErrorCode::InputLimit));
         }
         adapted.push(Finding {
             entity_type: finding.entity_type.clone(),
@@ -1456,7 +1527,7 @@ mod tests {
             .collect();
         let mut blocking = all_codes.clone();
         let result = issue_code(namespace, operation, "PERSON", 2, &mut blocking);
-        assert_eq!(result.err().unwrap().code, ErrorCode::ResourceLimit);
+        assert_eq!(result.err().unwrap().code, ErrorCode::CapacityLimit);
 
         let mut partial = all_codes.iter().skip(1).cloned().collect();
         let fallback = issue_code(namespace, operation, "PERSON", 2, &mut partial).unwrap();

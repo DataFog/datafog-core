@@ -380,7 +380,7 @@ fn duplicate_targets_invalid_corrections_and_aggregate_limits_reject_explicitly(
             .err()
             .unwrap()
             .code,
-        ErrorCode::ResourceLimit
+        ErrorCode::InputLimit
     );
     let many = vec![scanner[0].clone(); 5_001];
     let args = input(text, &many, &[], &[]);
@@ -390,7 +390,7 @@ fn duplicate_targets_invalid_corrections_and_aggregate_limits_reject_explicitly(
             .err()
             .unwrap()
             .code,
-        ErrorCode::ResourceLimit
+        ErrorCode::InputLimit
     );
     let before = workspace.export_bundle().unwrap();
     assert_eq!(
@@ -399,7 +399,7 @@ fn duplicate_targets_invalid_corrections_and_aggregate_limits_reject_explicitly(
             .err()
             .unwrap()
             .code,
-        ErrorCode::ResourceLimit
+        ErrorCode::InputLimit
     );
     assert_eq!(workspace.export_bundle().unwrap(), before);
 }

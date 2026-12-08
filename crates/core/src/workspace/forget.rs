@@ -14,7 +14,7 @@ impl Workspace {
         let state = self.state()?;
         ensure_fresh_operation(state, operation)?;
         if codes.len() > MAX_ENTRIES {
-            return Err(error(ErrorCode::ResourceLimit));
+            return Err(error(ErrorCode::InputLimit));
         }
         let requested: BTreeSet<&str> = codes.iter().map(String::as_str).collect();
         if requested.is_empty() || requested.len() != codes.len() {
@@ -50,7 +50,7 @@ impl Workspace {
                 .head
                 .revision
                 .checked_add(1)
-                .ok_or_else(|| error(ErrorCode::ResourceLimit))?,
+                .ok_or_else(|| error(ErrorCode::CapacityLimit))?,
             commit_id: operation,
         };
         candidate.record_operation(OperationRecord {

@@ -1,3 +1,5 @@
+use datafog_core::errors::{Action, Code, REPORT_EMAIL};
+use datafog_core::workspace::ErrorCode;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 
@@ -104,5 +106,44 @@ fn every_error_is_well_formed() {
             assert!(snake_case(detail), "{code}: {detail}");
             assert!(seen.insert(detail), "{code}: duplicate {detail}");
         }
+    }
+}
+
+#[test]
+fn rust_catalog_matches_errors_json() {
+    let catalog = catalog();
+    assert_eq!(catalog["report"]["email"], REPORT_EMAIL);
+    let actions = catalog["actions"].as_object().expect("actions object");
+    assert_eq!(actions.len(), Action::ALL.len());
+    for action in Action::ALL {
+        assert_eq!(actions[action.as_str()], action.line(), "{action:?}");
+    }
+    let errors = catalog["errors"].as_object().expect("errors object");
+    assert_eq!(errors.len(), Code::ALL.len());
+    for code in Code::ALL {
+        let entry = &errors[code.as_str()];
+        assert_eq!(entry["action"], code.action().as_str(), "{code:?}");
+        assert_eq!(entry["message"], code.message(), "{code:?}");
+    }
+}
+
+#[test]
+fn every_workspace_detail_is_listed_under_its_code() {
+    let catalog = catalog();
+    let unique: BTreeSet<_> = ErrorCode::ALL
+        .iter()
+        .map(|code| format!("{code:?}"))
+        .collect();
+    assert_eq!(unique.len(), ErrorCode::ALL.len());
+    for detail in ErrorCode::ALL {
+        let code = detail.code().as_str();
+        let details = catalog["errors"][code]["details"]
+            .as_array()
+            .expect("details array");
+        assert!(
+            details.iter().any(|listed| listed == detail.as_str()),
+            "{code} is missing detail {}",
+            detail.as_str()
+        );
     }
 }

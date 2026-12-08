@@ -436,7 +436,7 @@ fn paged_history_is_lossless_borrowed_and_read_only() {
     ] {
         assert_eq!(
             workspace.operations_page(offset, limit).unwrap_err().code,
-            ErrorCode::ResourceLimit
+            ErrorCode::RangeLimit
         );
     }
     assert_eq!(workspace.export_bundle().unwrap(), before);

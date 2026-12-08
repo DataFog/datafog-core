@@ -77,7 +77,7 @@ impl Budget {
         self.0 = self
             .0
             .checked_sub(amount)
-            .ok_or_else(|| error(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| error(ErrorCode::InputLimit))?;
         Ok(())
     }
 }
@@ -93,12 +93,12 @@ fn normalize(
     let mut push = |unit: Unit| -> Result<()> {
         *normalized_bytes += unit.value.len_utf8();
         if *normalized_bytes > MAX_NORMALIZED_SOURCE_BYTES {
-            return Err(error(ErrorCode::ResourceLimit));
+            return Err(error(ErrorCode::InputLimit));
         }
         work.charge(unit.value.len_utf8())?;
         units
             .try_reserve(1)
-            .map_err(|_| error(ErrorCode::ResourceLimit))?;
+            .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
         units.push(unit);
         Ok(())
     };
@@ -148,7 +148,7 @@ fn word_character(regex: &Regex, value: char) -> bool {
 
 pub(super) fn find(state: &State, text: &str) -> Result<RecallResult> {
     if text.len() > MAX_SOURCE_BYTES {
-        return Err(error(ErrorCode::ResourceLimit));
+        return Err(error(ErrorCode::InputLimit));
     }
     let markers = committed_marker_ranges(text, &marker_lookup(state))?;
     if state.entries.is_empty() || text.trim().is_empty() {
@@ -170,7 +170,7 @@ pub(super) fn find(state: &State, text: &str) -> Result<RecallResult> {
     for (identity_index, identity) in identities.iter().enumerate() {
         key_bytes = key_bytes.saturating_add(identity.key.len());
         if key_bytes > MAX_NORMALIZED_KEY_BYTES {
-            return Err(error(ErrorCode::ResourceLimit));
+            return Err(error(ErrorCode::CapacityLimit));
         }
         let mut node = 0;
         for value in identity.key.chars() {
@@ -179,11 +179,11 @@ pub(super) fn find(state: &State, text: &str) -> Result<RecallResult> {
                 child
             } else {
                 if nodes.len() >= MAX_INDEX_NODES {
-                    return Err(error(ErrorCode::ResourceLimit));
+                    return Err(error(ErrorCode::CapacityLimit));
                 }
                 nodes
                     .try_reserve(1)
-                    .map_err(|_| error(ErrorCode::ResourceLimit))?;
+                    .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
                 let child = nodes.len();
                 nodes.push(Node::default());
                 nodes[node]
@@ -251,7 +251,7 @@ pub(super) fn find(state: &State, text: &str) -> Result<RecallResult> {
                     result_bytes = result_bytes
                         .saturating_add(matched.len() * 6 + identity.entity_type.len() + 512);
                     if findings.len() >= MAX_FINDINGS || result_bytes > MAX_BUNDLE_BYTES {
-                        return Err(error(ErrorCode::ResourceLimit));
+                        return Err(error(ErrorCode::InputLimit));
                     }
                     work.charge(matched.len())?;
                     let matched_key = Zeroizing::new(identity_key(matched));
@@ -262,7 +262,7 @@ pub(super) fn find(state: &State, text: &str) -> Result<RecallResult> {
                     finding.source = FindingSource::Recall;
                     findings
                         .try_reserve(1)
-                        .map_err(|_| error(ErrorCode::ResourceLimit))?;
+                        .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
                     findings.push(RecallFinding {
                         finding,
                         codepoint_range: TextRange {
@@ -393,12 +393,12 @@ mod cleanup_tests {
                 .err()
                 .unwrap()
                 .code,
-            ErrorCode::ResourceLimit
+            ErrorCode::InputLimit
         );
         let workspace = committed(&"z".repeat(MAX_INDEX_NODES));
         assert_eq!(
             observe(|| workspace.recall("plain")).err().unwrap().code,
-            ErrorCode::ResourceLimit
+            ErrorCode::CapacityLimit
         );
         let workspace = committed(&format!("{}!", "*".repeat(4096)));
         assert_eq!(
@@ -406,7 +406,7 @@ mod cleanup_tests {
                 .err()
                 .unwrap()
                 .code,
-            ErrorCode::ResourceLimit
+            ErrorCode::InputLimit
         );
     }
 }

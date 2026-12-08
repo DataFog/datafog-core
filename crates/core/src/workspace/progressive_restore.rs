@@ -116,12 +116,12 @@ impl ProgressiveRestore {
         let mut lookup = Vec::new();
         lookup
             .try_reserve_exact(state.entries.len())
-            .map_err(|_| error(ErrorCode::ResourceLimit))?;
+            .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
         for (identity, entry) in &state.entries {
             let mut display = Zeroizing::new(String::new());
             display
                 .try_reserve_exact(entry.display.len())
-                .map_err(|_| error(ErrorCode::ResourceLimit))?;
+                .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
             display.push_str(&entry.display);
             lookup.push((marker(&identity.entity_type, &entry.code), display));
         }
@@ -234,7 +234,7 @@ impl ProgressiveRestore {
         let before = self.position;
         self.position = self.position.advance(value);
         if self.position.bytes > MAX_BUNDLE_BYTES {
-            return Err(error(ErrorCode::ResourceLimit));
+            return Err(error(ErrorCode::InputLimit));
         }
         self.character_at(value, before, stage, markers)
     }
@@ -407,7 +407,7 @@ impl ProgressiveRestore {
         }
         self.input_bytes = self.input_bytes.saturating_add(bytes.len());
         if self.input_bytes > MAX_BUNDLE_BYTES {
-            return Err(self.failure(error(ErrorCode::ResourceLimit)));
+            return Err(self.failure(error(ErrorCode::InputLimit)));
         }
         let mut stage = Zeroizing::new(Vec::new());
         let mut markers = 0;

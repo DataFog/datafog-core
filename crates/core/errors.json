@@ -249,7 +249,8 @@
         "wrong_tenant",
         "wrong_thread",
         "invalid_app_id",
-        "key_required"
+        "key_required",
+        "resource_limit"
       ]
     },
     "internal.unexpected": {

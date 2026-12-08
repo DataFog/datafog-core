@@ -176,7 +176,7 @@ pub(super) fn select(
     conflicts.sort_by_key(|c| (c.finding_index, c.kind as u8));
     conflicts.dedup();
     if conflicts.len() > MAX_FINDINGS {
-        return Err(error(ErrorCode::ResourceLimit));
+        return Err(error(ErrorCode::InputLimit));
     }
     Ok((selected, conflicts))
 }
@@ -234,7 +234,7 @@ pub(super) fn build(state: &State, input: ReviewInput<'_>) -> Result<ReviewResul
         .saturating_add(input.user_selections.len())
         .saturating_add(input.corrections.len());
     if count > MAX_FINDINGS {
-        return Err(error(ErrorCode::ResourceLimit));
+        return Err(error(ErrorCode::InputLimit));
     }
     source_limit(input.text)?;
     let mut supplied_bytes = 0usize;
@@ -250,7 +250,7 @@ pub(super) fn build(state: &State, input: ReviewInput<'_>) -> Result<ReviewResul
             .saturating_add(finding.detector_name.as_ref().map_or(0, String::len))
             .saturating_add(finding.detector_version.as_ref().map_or(0, String::len));
         if supplied_bytes > MAX_BUNDLE_BYTES {
-            return Err(error(ErrorCode::ResourceLimit));
+            return Err(error(ErrorCode::InputLimit));
         }
     }
     if input.corrections.iter().any(|c| {
@@ -278,7 +278,7 @@ pub(super) fn build(state: &State, input: ReviewInput<'_>) -> Result<ReviewResul
     supplied.truncate(count - input.corrections.len());
     let recalled = recall::find(state, input.text)?;
     if count.saturating_add(recalled.findings.len()) > MAX_FINDINGS {
-        return Err(error(ErrorCode::ResourceLimit));
+        return Err(error(ErrorCode::InputLimit));
     }
     supplied_bytes = supplied_bytes.saturating_add(
         recalled
@@ -288,7 +288,7 @@ pub(super) fn build(state: &State, input: ReviewInput<'_>) -> Result<ReviewResul
             .sum::<usize>(),
     );
     if supplied_bytes > MAX_BUNDLE_BYTES {
-        return Err(error(ErrorCode::ResourceLimit));
+        return Err(error(ErrorCode::InputLimit));
     }
     supplied.extend(recalled.findings.into_iter().map(|found| found.finding));
     let finding_count = supplied.len() + input.corrections.len();
