@@ -207,7 +207,7 @@ try {
               await session.scan(text, config);
               output.failures.push("unexpected success");
             } catch (error) {
-              output.failures.push(error.code || error.message);
+              output.failures.push(error.detail || error.message);
             }
           }
           const config = { entities: ["PERSON"] };
@@ -217,7 +217,7 @@ try {
             await session.scan("Contact Jane Doe.");
             output.concurrent = "unexpected success";
           } catch (error) {
-            output.concurrent = error.code;
+            output.concurrent = error.detail;
           }
           // A rule-only request bypasses model admission even during inference.
           output.ruleOnly = await session.scan("Email jane@example.com", {
@@ -227,7 +227,7 @@ try {
             await session.close();
             output.busyClose = "unexpected success";
           } catch (error) {
-            output.busyClose = error.code;
+            output.busyClose = error.detail;
           }
           output.originalSelection = await running;
         } finally {
@@ -238,7 +238,7 @@ try {
           await session.scan("John Smith");
           output.closed = "unexpected success";
         } catch (error) {
-          output.closed = error.code;
+          output.closed = error.detail;
         }
         return output;
       });
