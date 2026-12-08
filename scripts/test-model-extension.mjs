@@ -145,7 +145,7 @@ try {
   assert.deepEqual(await call("descriptor"), descriptor);
   const closed = await page.evaluate(async text => {
     try { await window.modelProof.scan(text); return "unexpected_success"; }
-    catch (error) { return error.code; }
+    catch (error) { return error.detail; }
   }, text);
   assert.equal(closed, "model_session_closed");
   report.warmLoad = await call("openModel");
