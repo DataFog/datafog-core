@@ -146,14 +146,14 @@ class InstalledOwnerTests(unittest.TestCase):
         stale = other.prepare(TENANT, text, [finding(text)], identity())
         owner.commit(TENANT, plan, True, identity())
         self.rejected(lambda: other.commit(TENANT, stale, True, identity()), "vault_conflict")
-        self.rejected(lambda: other.restore(TENANT, "plain"), "owner_closed")
+        self.rejected(lambda: other.restore(TENANT, "plain"), "reopen_required")
 
     def test_wrong_password_identity_and_full_head_reject(self):
         owner = self.create()
         head = owner.head(TENANT)
         owner.close(TENANT)
         self.rejected(lambda: fv.NativeWorkspace.open_existing(TENANT, self.control, self.vault,
-            b"wrong synthetic password", self.record, self.namespace), "Authentication")
+            b"wrong synthetic password", self.record, self.namespace), "invalid_credentials")
         self.rejected(lambda: fv.NativeWorkspace.open_existing(TENANT, self.control, self.vault,
             PASSWORD, self.record, identity()), "binding_mismatch")
         self.rejected(lambda: self.reopen(expected_head=fv.WorkspaceHead(head.revision, identity())), "binding_mismatch")
