@@ -85,7 +85,7 @@ window.coreFogVaultDone=(async()=>{let failure;try{
   const reopened=await FogVaultWorkspace.open({Workspace,vault:f.vault,recordId:f.recordId});require(reopened.counts().operations===baseline.operations,'occupied data changed');await reopened.close();
  });
  await record('legacy_worker_cancel_and_closed_session_never_publish',async()=>{
-  const controller=new AbortController(),attempt=open(source.v2,{signal:controller.signal});setTimeout(()=>controller.abort(),5);await rejected(()=>attempt,'cancelled');
+  const controller=new AbortController(),attempt=open(source.v2,{signal:controller.signal});setTimeout(()=>controller.abort(),5);await rejected(()=>attempt,'import_cancelled');
   const late=new AbortController(),s=await open(source.v1,{signal:late.signal});late.abort();await rejected(()=>s.preview(),'import_closed');
   const f=await destination(),before=await f.vault.receipt();await rejected(()=>save(s,f),'import_closed');require((await f.vault.receipt()).generation===before.generation,'closed import published');
   const s2=await open(source.v1);await s2.close();await s2.close();await rejected(()=>s2.preview(),'import_closed');
@@ -115,7 +115,7 @@ window.coreFogVaultDone=(async()=>{let failure;try{
   await rejected(()=>open(new Uint8Array(24*1024*1024+1)),'resource_limit');
   await rejected(()=>open(new Uint8Array(new SharedArrayBuffer(32))),'invalid_transport');
   let invoked=false;const disguised=new Uint8Array(new SharedArrayBuffer(32));Object.defineProperty(disguised,'buffer',{get(){invoked=true;return new ArrayBuffer(32);}});await rejected(()=>open(disguised),'invalid_transport');require(!invoked,'buffer accessor executed');
-  const sourceCopy=Uint8Array.from(source.v1),controller=new AbortController();controller.abort();await rejected(()=>open(sourceCopy,{signal:controller.signal}),'cancelled');require(equal(sourceCopy,source.v1),'cancel changed source');
+  const sourceCopy=Uint8Array.from(source.v1),controller=new AbortController();controller.abort();await rejected(()=>open(sourceCopy,{signal:controller.signal}),'import_cancelled');require(equal(sourceCopy,source.v1),'cancel changed source');
   const bad=Uint8Array.from(source.v1);bad[0]=0;const before=Uint8Array.from(bad);await rejected(()=>open(bad),'invalid_backup');require(equal(before,bad),'failure changed source');
  });
  }catch(e){failure={code:e.code??e.name,message:e.message};}
