@@ -220,6 +220,13 @@ export default {
         "unsupported_envelope"
       ]
     },
+    "vault.cancelled": {
+      "action": "none",
+      "message": "The vault change was cancelled.",
+      "details": [
+        "import_cancelled"
+      ]
+    },
     "internal.invalid_request": {
       "action": "report_issue",
       "message": "An app sent an invalid request.",
