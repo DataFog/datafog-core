@@ -27,8 +27,8 @@ test('toggle revokes an approved review, retains restoration, and allows a fresh
   const f = fixture(), review = await f.owner.prepare('Alice Smith', new Uint8Array(16));
   assert.equal(f.input()[0].scannerFindings[0].range.unit, 'utf8_bytes');
   await f.owner.setCnnEnabled(false);
-  assert.throws(() => review.preview(), {code: 'stale_review'});
-  await assert.rejects(f.owner.commit(review, {approved: true}), {code: 'stale_review'});
+  assert.throws(() => review.preview(), {detail: 'stale_review'});
+  await assert.rejects(f.owner.commit(review, {approved: true}), {detail: 'stale_review'});
   assert.equal(f.owner.restore('[PERSON_1]'), 'Alice Smith');
   const next = await f.owner.prepare('Alice Smith', new Uint8Array(16));
   await f.owner.commit(next, {approved: true});
@@ -40,7 +40,7 @@ test('a late inference result cannot become a review after toggle', async () => 
   const scanning = f.owner.prepare('Alice Smith', new Uint8Array(16));
   await f.owner.setCnnEnabled(false);
   pending.resolve({findings: []});
-  await assert.rejects(scanning, {code: 'stale_review'});
+  await assert.rejects(scanning, {detail: 'stale_review'});
   assert.equal(f.input(), undefined);
 });
 
@@ -51,7 +51,7 @@ test('toggle during submitted persistence closes before activation and releases 
   const saving = f.owner.commit(review, {approved: true});
   const toggling = f.owner.setCnnEnabled(false);
   assert.equal(f.workspace.closed, true);
-  await assert.rejects(toggling, {code: 'reopen_required'});
+  await assert.rejects(toggling, {detail: 'reopen_required'});
   saved.resolve();
   await assert.rejects(saving, {code: 'closed'});
   assert.equal(f.counts().activated, 0);
@@ -64,7 +64,7 @@ test('approval must be literal true and request inputs are snapshotted before in
   selections[0].matchedText = 'changed'; pending.resolve({findings: []});
   const review = await scanning;
   assert.equal(f.input()[0].userSelections[0].matchedText, 'Alice');
-  await assert.rejects(f.owner.commit(review, {approved: 'true'}), {code: 'approval_required'});
+  await assert.rejects(f.owner.commit(review, {approved: 'true'}), {detail: 'approval_required'});
   assert.equal(f.counts().activated, 0);
 });
 
@@ -74,8 +74,8 @@ test('lock revokes immediately even when cleanup remains pending', async () => {
   const review = await f.owner.prepare('Alice Smith', new Uint8Array(16));
   const closing = f.owner.lock();
   assert.equal(f.workspace.closed, true);
-  assert.throws(() => review.preview(), {code: 'stale_review'});
-  assert.throws(() => f.owner.restore('[PERSON_1]'), {code: 'workspace_closed'});
+  assert.throws(() => review.preview(), {detail: 'stale_review'});
+  assert.throws(() => f.owner.restore('[PERSON_1]'), {detail: 'workspace_closed'});
   cleanup.resolve(); await closing;
 });
 
@@ -118,8 +118,8 @@ test('conversation scans every source and snapshots route, manual selections, an
   assert.equal(prepared.inputs[1].input.scannerFindings[0].range.unit, 'utf8_bytes');
   assert.equal(review.sendIntents()[0].inputIndex, 0);
   await f.owner.setCnnEnabled(false);
-  assert.throws(() => review.sendIntents(), {code: 'stale_review'});
-  await assert.rejects(f.owner.commit(review, {approved: true}), {code: 'stale_review'});
+  assert.throws(() => review.sendIntents(), {detail: 'stale_review'});
+  await assert.rejects(f.owner.commit(review, {approved: true}), {detail: 'stale_review'});
 });
 
 test('toggle between conversation scans rejects late findings without preparing a partial batch', async () => {
@@ -134,10 +134,10 @@ test('toggle between conversation scans rejects late findings without preparing 
   const pending = f.owner.prepareConversationSend([1, 2, 3].map(value => ({input: {text: 'source'}, conversation: conversation(value)})),
     {id: new Uint8Array(16), occurredAtMs: 1});
   await reachedSecond.promise;
-  assert.throws(() => f.owner.prepareObservedSend({}, new Uint8Array(16), 'surface', 'site', {}), {code: 'workspace_busy'});
+  assert.throws(() => f.owner.prepareObservedSend({}, new Uint8Array(16), 'surface', 'site', {}), {detail: 'workspace_busy'});
   await f.owner.setCnnEnabled(false);
   second.resolve({findings: []});
-  await assert.rejects(pending, {code: 'stale_review'});
+  await assert.rejects(pending, {detail: 'stale_review'});
   assert.equal(calls, 2); assert.equal(preparations, 0);
 });
 
@@ -158,7 +158,7 @@ test('conversation observations require approved persistence and scoped reads re
   assert.equal(f.owner.sendIntentStatus(intent), 'pending');
   assert.throws(() => f.owner.restoreInConversation('protected', logicalId), {code: 'pending_send'});
   assert.equal(f.owner.restoreReportInConversation('protected', logicalId).text, null);
-  await assert.rejects(f.owner.commit(review, {approved: false}), {code: 'approval_required'});
+  await assert.rejects(f.owner.commit(review, {approved: false}), {detail: 'approval_required'});
   assert.equal(status, 'pending');
   await f.owner.commit(review, {approved: true});
   assert.equal(f.owner.sendIntentStatus(intent), 'observed_sent');
@@ -170,6 +170,6 @@ test('conversation observations require approved persistence and scoped reads re
   await f.owner.commit(cancelled, {approved: true});
   assert.equal(status, 'definitely_not_sent');
   await f.owner.close();
-  assert.throws(() => f.owner.sendIntentStatus(intent), {code: 'workspace_closed'});
-  assert.throws(() => f.owner.restoreInConversation('protected', logicalId), {code: 'workspace_closed'});
+  assert.throws(() => f.owner.sendIntentStatus(intent), {detail: 'workspace_closed'});
+  assert.throws(() => f.owner.restoreInConversation('protected', logicalId), {detail: 'workspace_closed'});
 });
