@@ -195,7 +195,7 @@ fn ciphertext_metadata_keys_and_errors_fail_closed_without_values() {
     assert!(matches!(
         owner.prepare_and_commit(&oversized, &[], random().unwrap()),
         Err(Error::Core(core::WorkspaceError {
-            code: core::ErrorCode::ResourceLimit,
+            code: core::ErrorCode::InputLimit,
             ..
         }))
     ));
