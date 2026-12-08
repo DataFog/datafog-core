@@ -313,7 +313,7 @@ fn response_limit_is_cumulative_and_failed_call_does_not_increment_delivery() {
         .unwrap();
     let previous = stream.feed(b"safe.").unwrap().delivered;
     let error = stream.feed(&vec![b'x'; MAX_BUNDLE_BYTES]).err().unwrap();
-    assert_eq!(error.error.code, ErrorCode::ResourceLimit);
+    assert_eq!(error.error.code, ErrorCode::InputLimit);
     assert_eq!(error.delivered, previous);
     stream.reset().unwrap();
     assert_eq!(
@@ -528,7 +528,7 @@ fn restored_output_limit_counts_expansion_across_successful_calls() {
         .feed(marker.repeat(MAX_BUNDLE_BYTES / display.len()).as_bytes())
         .err()
         .unwrap();
-    assert_eq!(failure.error.code, ErrorCode::ResourceLimit);
+    assert_eq!(failure.error.code, ErrorCode::InputLimit);
     assert_eq!(failure.delivered, first.delivered);
     assert_eq!(
         stream.finalize().err().unwrap().error.code,

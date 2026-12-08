@@ -265,7 +265,7 @@ fn fallible_export_allocation_failure_wipes_serialized_private_prefix_without_mu
         watch.injected,
         "fixture must fail an actual allocation after the private display was written"
     );
-    assert_eq!(result.err().unwrap().code, ErrorCode::ResourceLimit);
+    assert_eq!(result.err().unwrap().code, ErrorCode::CapacityLimit);
     assert!(
         watch.private_backings > 0 && watch.private_wiped,
         "failed encoding dropped a private prefix without wiping"

@@ -1,4 +1,5 @@
 use datafog_core::errors::{Action, Code, REPORT_EMAIL};
+use datafog_core::workspace::ErrorCode;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 
@@ -126,3 +127,23 @@ fn rust_catalog_matches_errors_json() {
     }
 }
 
+#[test]
+fn every_workspace_detail_is_listed_under_its_code() {
+    let catalog = catalog();
+    let unique: BTreeSet<_> = ErrorCode::ALL
+        .iter()
+        .map(|code| format!("{code:?}"))
+        .collect();
+    assert_eq!(unique.len(), ErrorCode::ALL.len());
+    for detail in ErrorCode::ALL {
+        let code = detail.code().as_str();
+        let details = catalog["errors"][code]["details"]
+            .as_array()
+            .expect("details array");
+        assert!(
+            details.iter().any(|listed| listed == detail.as_str()),
+            "{code} is missing detail {}",
+            detail.as_str()
+        );
+    }
+}

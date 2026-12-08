@@ -253,20 +253,20 @@ pub(super) fn apply(
         .rules
         .len()
         .checked_add(edits.choices.len())
-        .ok_or_else(|| error(ErrorCode::ResourceLimit))?;
+        .ok_or_else(|| error(ErrorCode::ArithmeticLimit))?;
     if count == 0 {
         return Err(error(ErrorCode::InvalidPolicy));
     }
     if count > MAX_POLICY_EDITS {
-        return Err(error(ErrorCode::ResourceLimit));
+        return Err(error(ErrorCode::InputLimit));
     }
     let mut value_bytes = 0usize;
     for edit in &edits.choices {
         value_bytes = value_bytes
             .checked_add(edit.value.len())
-            .ok_or_else(|| error(ErrorCode::ResourceLimit))?;
+            .ok_or_else(|| error(ErrorCode::ArithmeticLimit))?;
         if value_bytes > MAX_BUNDLE_BYTES {
-            return Err(error(ErrorCode::ResourceLimit));
+            return Err(error(ErrorCode::InputLimit));
         }
     }
     let mut preview = PolicyPreview::default();
@@ -336,7 +336,7 @@ pub(super) fn apply(
         });
     }
     if state.rules.len() > MAX_POLICY_ITEMS || state.choices.len() > MAX_POLICY_ITEMS {
-        return Err(error(ErrorCode::ResourceLimit));
+        return Err(error(ErrorCode::CapacityLimit));
     }
     Ok((preview, changed))
 }
@@ -362,7 +362,7 @@ impl Workspace {
                     .head
                     .revision
                     .checked_add(1)
-                    .ok_or_else(|| error(ErrorCode::ResourceLimit))?,
+                    .ok_or_else(|| error(ErrorCode::CapacityLimit))?,
                 commit_id: operation,
             };
             candidate.record_operation(OperationRecord {

@@ -181,7 +181,7 @@ fn input_limits_stop_whole_response_without_retaining_a_partial_success() {
             .err()
             .unwrap()
             .code,
-        ErrorCode::ResourceLimit
+        ErrorCode::InputLimit
     );
     assert_eq!(
         response.finalize().err().unwrap().code,

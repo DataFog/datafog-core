@@ -240,23 +240,23 @@ fn result_source_index_and_matching_work_limits_fail_without_partial_success() {
             .err()
             .unwrap()
             .code,
-        ErrorCode::ResourceLimit
+        ErrorCode::InputLimit
     );
     assert_eq!(
         workspace.recall(&"Ann ".repeat(10_001)).err().unwrap().code,
-        ErrorCode::ResourceLimit
+        ErrorCode::InputLimit
     );
     assert_eq!(workspace.export_bundle().unwrap(), before);
     let huge = "z".repeat(262_144);
     let indexed = committed(&[("CUSTOM", &huge)]);
     assert_eq!(
         indexed.recall("plain").err().unwrap().code,
-        ErrorCode::ResourceLimit
+        ErrorCode::CapacityLimit
     );
     let prefix = format!("{}!", "*".repeat(4096));
     let adversarial = committed(&[("CUSTOM", &prefix)]);
     assert_eq!(
         adversarial.recall(&"*".repeat(20_000)).err().unwrap().code,
-        ErrorCode::ResourceLimit
+        ErrorCode::InputLimit
     );
 }

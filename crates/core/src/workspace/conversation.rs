@@ -73,7 +73,7 @@ pub(super) struct Conversations {
 }
 
 fn checked(value: Option<usize>) -> Result<usize> {
-    value.ok_or_else(|| error(ErrorCode::ResourceLimit))
+    value.ok_or_else(|| error(ErrorCode::ArithmeticLimit))
 }
 fn width(value: u64) -> usize {
     // Canonical CBOR argument width (shared by unsigned integers/array/text heads).
@@ -137,7 +137,7 @@ impl Conversations {
         }
         self.contexts
             .try_reserve_exact(1)
-            .map_err(|_| error(ErrorCode::ResourceLimit))?;
+            .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
         let index = self.contexts.len();
         self.contexts.push(context.clone());
         Ok(index)
@@ -191,7 +191,7 @@ impl Conversations {
             },
             &mut row,
         )
-        .map_err(|_| error(ErrorCode::ResourceLimit))?;
+        .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
         size = checked(size.checked_add(row.writer().len()))?;
         for reference in &intent.references {
             size = checked(size.checked_add(
@@ -216,16 +216,16 @@ impl Conversations {
             .and_then(|e| e.u64(u64::MAX))
             .and_then(|e| e.bytes(&[0; 16]))
             .and_then(|e| e.array(5))
-            .map_err(|_| error(ErrorCode::ResourceLimit))?;
+            .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
         for _ in 0..5 {
             headers
                 .u64(u64::MAX)
-                .map_err(|_| error(ErrorCode::ResourceLimit))?;
+                .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
         }
         for _ in 0..5 {
             headers
                 .array(MAX_BUNDLE_BYTES as u64)
-                .map_err(|_| error(ErrorCode::ResourceLimit))?;
+                .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
         }
         checked(size.checked_add(headers.writer().len()))
     }
@@ -269,7 +269,7 @@ fn decode_refs(
     let mut references = Vec::new();
     references
         .try_reserve_exact(count)
-        .map_err(|_| error(ErrorCode::ResourceLimit))?;
+        .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
     for _ in 0..count {
         codec::array(d, 2)?;
         let label = d.str()?;
@@ -346,7 +346,7 @@ impl Conversations {
         result
             .contexts
             .try_reserve_exact(count)
-            .map_err(|_| error(ErrorCode::ResourceLimit))?;
+            .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
         for _ in 0..count {
             codec::array(d, 4)?;
             let id = codec::id(d)?;
@@ -398,7 +398,7 @@ impl Conversations {
         result
             .resolutions
             .try_reserve_exact(count)
-            .map_err(|_| error(ErrorCode::ResourceLimit))?;
+            .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
         for _ in 0..count {
             codec::array(d, 6)?;
             let operation = codec::id(d)?;
@@ -600,19 +600,19 @@ pub(super) fn budget(state: &State) -> Result<usize> {
                     .head
                     .revision
                     .checked_sub((state.operations.len() - 1 - index) as u64)
-                    .ok_or_else(|| error(ErrorCode::ResourceLimit))?;
+                    .ok_or_else(|| error(ErrorCode::ArithmeticLimit))?;
                 let before_revision = after_revision
                     .checked_sub(1)
-                    .ok_or_else(|| error(ErrorCode::ResourceLimit))?;
+                    .ok_or_else(|| error(ErrorCode::ArithmeticLimit))?;
                 let mut encoder = Encoder::new(Vec::new());
                 codec::encode_operation(operation, &mut encoder)
-                    .map_err(|_| error(ErrorCode::ResourceLimit))?;
+                    .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
                 let growth = encoder.writer().len() + width(after_revision)
                     - width(before_revision)
                     + 2 * (width((index + 1) as u64) - width(index as u64));
                 bytes = bytes
                     .checked_sub(growth)
-                    .ok_or_else(|| error(ErrorCode::ResourceLimit))?;
+                    .ok_or_else(|| error(ErrorCode::ArithmeticLimit))?;
                 remaining -= 1;
                 if remaining == 0 {
                     bytes = 0;
@@ -632,7 +632,7 @@ pub(super) fn budget(state: &State) -> Result<usize> {
             .checked_add(pending)
             .is_none_or(|count| count > MAX_OPERATIONS)
     {
-        return Err(error(ErrorCode::ResourceLimit));
+        return Err(error(ErrorCode::CapacityLimit));
     }
     checked(bytes.checked_add(state.conversations.confirmation_bytes()?))
 }
@@ -703,7 +703,7 @@ impl Workspace {
             return Err(error(ErrorCode::InvalidConversation));
         }
         if surface.len().saturating_add(site_id.len()) > MAX_BUNDLE_BYTES {
-            return Err(error(ErrorCode::ResourceLimit));
+            return Err(error(ErrorCode::InputLimit));
         }
         self.state()?
             .conversations
@@ -745,7 +745,7 @@ impl Workspace {
             return Err(error(ErrorCode::InvalidBatch));
         }
         if inputs.len() > MAX_INPUTS {
-            return Err(error(ErrorCode::ResourceLimit));
+            return Err(error(ErrorCode::InputLimit));
         }
         let mut context_bytes = 0usize;
         for (index, input) in inputs.iter().enumerate() {
@@ -762,7 +762,7 @@ impl Workspace {
                     }),
             )?;
             if context_bytes > MAX_BUNDLE_BYTES {
-                return Err(error(ErrorCode::ResourceLimit));
+                return Err(error(ErrorCode::InputLimit));
             }
         }
         let reviewed: Vec<_> = inputs.iter().map(|input| input.input).collect();
@@ -833,7 +833,7 @@ impl Workspace {
             .checked_add(candidate.conversations.pending_count())
             .is_none_or(|count| count > MAX_ORDINARY_OPERATIONS)
         {
-            return Err(error(ErrorCode::ResourceLimit));
+            return Err(error(ErrorCode::CapacityLimit));
         }
         candidate.conversations.validate(candidate)?;
         pending.bundle = Zeroizing::new(codec::encode_for_record(candidate, false)?);
@@ -930,7 +930,7 @@ impl Workspace {
                 .head
                 .revision
                 .checked_add(1)
-                .ok_or_else(|| error(ErrorCode::ResourceLimit))?,
+                .ok_or_else(|| error(ErrorCode::CapacityLimit))?,
             commit_id: operation.id,
         };
         candidate.record_operation(OperationRecord {
@@ -1161,7 +1161,7 @@ mod tests {
         let original = full.export_bundle().unwrap();
         assert_eq!(
             send(&full, 200_000).err().unwrap().code,
-            ErrorCode::ResourceLimit
+            ErrorCode::CapacityLimit
         );
         assert_eq!(full.export_bundle().unwrap(), original);
         let mut workspace = history(MAX_ORDINARY_OPERATIONS - 2);
@@ -1184,7 +1184,7 @@ mod tests {
                 .err()
                 .unwrap()
                 .code,
-            ErrorCode::ResourceLimit
+            ErrorCode::CapacityLimit
         );
         for index in 0..RESERVED_RECOVERY_OPERATIONS {
             let mut recovery = workspace
@@ -1199,7 +1199,7 @@ mod tests {
                 .err()
                 .unwrap()
                 .code,
-            ErrorCode::ResourceLimit
+            ErrorCode::CapacityLimit
         );
         let before = workspace.export_bundle().unwrap();
         let mut confirmed = workspace
@@ -1229,7 +1229,7 @@ mod tests {
             noop.discard();
             assert_eq!(
                 send(&workspace, 500_001).err().unwrap().code,
-                ErrorCode::ResourceLimit
+                ErrorCode::CapacityLimit
             );
             assert_eq!(workspace.export_bundle().unwrap(), bytes);
         }
@@ -1313,7 +1313,7 @@ mod tests {
         let bytes = blocked.export_bundle().unwrap();
         assert_eq!(
             send(&blocked, 800_000).err().unwrap().code,
-            ErrorCode::ResourceLimit
+            ErrorCode::CapacityLimit
         );
         assert_eq!(blocked.export_bundle().unwrap(), bytes);
         drop(bytes);
@@ -1339,7 +1339,7 @@ mod tests {
                 .err()
                 .unwrap()
                 .code,
-            ErrorCode::ResourceLimit
+            ErrorCode::CapacityLimit
         );
         for index in 0..RESERVED_RECOVERY_OPERATIONS {
             let mut recovery = workspace

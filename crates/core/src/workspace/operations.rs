@@ -220,7 +220,7 @@ impl State {
             .checked_add(self.conversations.pending_count())
             .is_none_or(|count| count >= limit)
         {
-            return Err(error(ErrorCode::ResourceLimit));
+            return Err(error(ErrorCode::CapacityLimit));
         }
         Ok(())
     }
@@ -230,7 +230,7 @@ impl State {
         )?;
         self.operations
             .try_reserve_exact(1)
-            .map_err(|_| error(ErrorCode::ResourceLimit))?;
+            .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
         self.operations.push(operation);
         self.operation_counts = summarize(&self.operations)?;
         // Upgrade older snapshots to operation history; never downgrade version 4.
@@ -258,11 +258,11 @@ impl Workspace {
         Ok(&self.state()?.operations)
     }
     /// Read an explicit window without materializing every row. Full `operations()` remains available.
-    /// A zero/oversized limit or an offset beyond the end returns `ResourceLimit`.
+    /// A zero/oversized limit or an offset beyond the end returns `RangeLimit`.
     pub fn operations_page(&self, offset: usize, limit: usize) -> Result<OperationPage<'_>> {
         let records = self.operations()?;
         if offset > records.len() || limit == 0 || limit > MAX_OPERATIONS {
-            return Err(error(ErrorCode::ResourceLimit));
+            return Err(error(ErrorCode::RangeLimit));
         }
         let end = offset.saturating_add(limit).min(records.len());
         Ok(OperationPage {
@@ -340,7 +340,7 @@ impl Workspace {
                 .head
                 .revision
                 .checked_add(1)
-                .ok_or_else(|| error(ErrorCode::ResourceLimit))?,
+                .ok_or_else(|| error(ErrorCode::CapacityLimit))?,
             commit_id: operation.id,
         };
         candidate.record_operation(OperationRecord {

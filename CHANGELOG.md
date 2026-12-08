@@ -10,7 +10,15 @@ Earlier release notes are in [docs/releases](docs/releases/).
 
 - `datafog_core::errors` exposes the error catalog in Rust: `Code` with each
   code's action and default message, `Action` with its default line, and
-  `REPORT_EMAIL`.
+  `REPORT_EMAIL`. `workspace::ErrorCode::code()` maps each workspace failure to
+  its catalog code.
+
+### Changed
+
+- Rust callers: workspace errors raised by Core now use `InputLimit`,
+  `CapacityLimit`, `RangeLimit`, or `ArithmeticLimit` instead of
+  `ErrorCode::ResourceLimit`. All four still serialize as `resource_limit`, so
+  binding output is unchanged.
 
 ## [1.8.1] - 2026-12-07
 

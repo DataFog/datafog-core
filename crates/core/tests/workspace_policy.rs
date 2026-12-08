@@ -632,7 +632,7 @@ fn settings_limits_fail_atomically_without_eviction_or_oversized_decoding() {
             .err()
             .unwrap()
             .code,
-        ErrorCode::ResourceLimit
+        ErrorCode::CapacityLimit
     );
     assert_eq!(workspace.export_bundle().unwrap(), before);
     let excess = PolicyEdits {
@@ -651,7 +651,7 @@ fn settings_limits_fail_atomically_without_eviction_or_oversized_decoding() {
             .err()
             .unwrap()
             .code,
-        ErrorCode::ResourceLimit
+        ErrorCode::InputLimit
     );
     let mut allocation_attack = crafted_snapshot("protected_v1", &[], &[]);
     allocation_attack.pop();

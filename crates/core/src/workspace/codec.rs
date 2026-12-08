@@ -19,7 +19,7 @@ fn encode_with_limit(state: &State, limit: usize) -> Result<Vec<u8>> {
         bytes: Zeroizing::new(Vec::new()),
         limit,
     });
-    encode_into(state, &mut encoder).map_err(|_| error(ErrorCode::ResourceLimit))?;
+    encode_into(state, &mut encoder).map_err(|_| error(ErrorCode::CapacityLimit))?;
     let mut writer = encoder.into_writer();
     // Successful exports deliberately transfer their plaintext bytes to the caller.
     Ok(std::mem::take(&mut *writer.bytes))
@@ -36,7 +36,7 @@ pub(super) fn encode_for_record(state: &State, recovery: bool) -> Result<Vec<u8>
             state,
             MAX_BUNDLE_BYTES
                 .checked_sub(budget)
-                .ok_or_else(|| error(ErrorCode::ResourceLimit))?,
+                .ok_or_else(|| error(ErrorCode::CapacityLimit))?,
         );
     }
     let limit = if recovery {
@@ -78,18 +78,18 @@ pub(super) fn recovery_byte_reserve() -> Result<usize> {
         },
         &mut row,
     )
-    .map_err(|_| error(ErrorCode::ResourceLimit))?;
+    .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
     let mut headers = Encoder::new(Vec::new());
     headers
         .u64(u64::MAX)
         .and_then(|e| e.array(MAX_OPERATIONS as u64))
         .and_then(|e| e.u64(MAX_OPERATIONS as u64))
-        .map_err(|_| error(ErrorCode::ResourceLimit))?;
+        .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
     row.writer()
         .len()
         .checked_mul(RESERVED_RECOVERY_OPERATIONS)
         .and_then(|rows| rows.checked_add(headers.writer().len()))
-        .ok_or_else(|| error(ErrorCode::ResourceLimit))
+        .ok_or_else(|| error(ErrorCode::ArithmeticLimit))
 }
 
 fn encode_into(
@@ -202,7 +202,7 @@ pub(super) fn id(d: &mut Decoder<'_>) -> Result<PublicId> {
 
 pub(super) fn decode(bytes: &[u8]) -> Result<State> {
     if bytes.len() > MAX_BUNDLE_BYTES {
-        return Err(error(ErrorCode::ResourceLimit));
+        return Err(error(ErrorCode::CapacityLimit));
     }
     let mut d = Decoder::new(bytes);
     let fields = d.map()?;
@@ -367,7 +367,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<State> {
         require(count > 0 && count <= MAX_OPERATIONS as u64)?;
         operations
             .try_reserve_exact(count as usize)
-            .map_err(|_| error(ErrorCode::ResourceLimit))?;
+            .map_err(|_| error(ErrorCode::ArithmeticLimit))?;
         for _ in 0..count {
             array(&mut d, 5)?;
             let operation_id = id(&mut d)?;
@@ -781,12 +781,12 @@ mod operation_tests {
             )
             .err()
             .unwrap();
-        assert_eq!(failure.code, ErrorCode::ResourceLimit);
+        assert_eq!(failure.code, ErrorCode::CapacityLimit);
         assert_eq!(workspace.export_bundle().unwrap(), saved);
         // Recovery is finite at the actual hard ceiling; reads/export remain valid.
         assert_eq!(
             workspace.prepare_recovery([10; 16]).err().unwrap().code,
-            ErrorCode::ResourceLimit
+            ErrorCode::CapacityLimit
         );
         assert_eq!(
             workspace
@@ -797,7 +797,7 @@ mod operation_tests {
                 .err()
                 .unwrap()
                 .code,
-            ErrorCode::ResourceLimit
+            ErrorCode::CapacityLimit
         );
         assert_eq!(workspace.export_bundle().unwrap(), saved);
         assert_eq!(
@@ -883,7 +883,7 @@ mod operation_tests {
                 .err()
                 .unwrap()
                 .code,
-            ErrorCode::ResourceLimit
+            ErrorCode::CapacityLimit
         );
         // Legacy no-change calls are not new records or implicit upgrades.
         let mut no_op = workspace.prepare("ordinary", &[], [202; 16]).unwrap();
@@ -914,7 +914,7 @@ mod operation_tests {
                 .err()
                 .unwrap()
                 .code,
-            ErrorCode::ResourceLimit
+            ErrorCode::CapacityLimit
         );
         let reopened = Workspace::open_bundle(&workspace.export_bundle().unwrap()).unwrap();
         assert_eq!(reopened.counts().unwrap(), workspace.counts().unwrap());
@@ -942,7 +942,7 @@ mod operation_tests {
         );
         assert_eq!(
             workspace.prepare_recovery([212; 16]).err().unwrap().code,
-            ErrorCode::ResourceLimit
+            ErrorCode::CapacityLimit
         );
         assert_eq!(
             workspace
@@ -957,7 +957,7 @@ mod operation_tests {
                 .err()
                 .unwrap()
                 .code,
-            ErrorCode::ResourceLimit
+            ErrorCode::CapacityLimit
         );
         assert_eq!(
             workspace.restore("ordinary response").unwrap(),
@@ -1068,14 +1068,14 @@ mod operation_tests {
                     .err()
                     .unwrap()
                     .code,
-                ErrorCode::ResourceLimit
+                ErrorCode::CapacityLimit
             );
             let mut no_op = workspace.prepare("ordinary", &[], [223; 16]).unwrap();
             assert_eq!(no_op.export_candidate_bundle().unwrap(), bytes);
             no_op.discard();
             let recovery = workspace.prepare_recovery([224; 16]);
             if target == MAX_BUNDLE_BYTES {
-                assert_eq!(recovery.err().unwrap().code, ErrorCode::ResourceLimit);
+                assert_eq!(recovery.err().unwrap().code, ErrorCode::CapacityLimit);
             } else {
                 let change = recovery.unwrap();
                 let recovered =

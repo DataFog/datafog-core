@@ -289,7 +289,7 @@ mod cleanup_tests {
             injected
         });
         assert!(injected);
-        assert_eq!(failed.err().unwrap().code, ErrorCode::ResourceLimit);
+        assert_eq!(failed.err().unwrap().code, ErrorCode::ArithmeticLimit);
         assert_eq!(
             response.finalize().err().unwrap().code,
             ErrorCode::InactiveStream
