@@ -7326,4 +7326,78 @@ mod tests {
         assert_eq!(restored.text, inner);
         assert_eq!(restored.restorations.len(), 1);
     }
+
+    // Smaller error types reach callers as `PrivacyError`, whose code maps to
+    // the catalog.
+    #[test]
+    fn smaller_error_types_report_their_catalog_codes() {
+        use crate::errors::Code;
+
+        let settings = |strategy: serde_json::Value| {
+            let config = json!({"default": strategy});
+            parse_transformation_config(&config)
+                .unwrap_err()
+                .code()
+                .code()
+        };
+        assert_eq!(
+            settings(json!({"strategy": "mask", "character": " "})),
+            Code::ScanInvalidSettings
+        );
+        assert_eq!(
+            settings(json!({"strategy": "pseudonymize", "key_ref": " "})),
+            Code::ScanInvalidSettings
+        );
+        assert_eq!(
+            settings(json!({
+                "strategy": "pseudonymize",
+                "key_ref": "customers/email",
+                "key_version": " "
+            })),
+            Code::ScanInvalidSettings
+        );
+
+        for kind in [
+            FindingValidationError::EmptyOrReversedByteRange,
+            FindingValidationError::ByteRangeOutOfBounds,
+            FindingValidationError::InvalidUtf8Boundary,
+            FindingValidationError::EmptyOrReversedCodepointRange,
+            FindingValidationError::CodepointRangeOutOfBounds,
+            FindingValidationError::InconsistentRanges,
+            FindingValidationError::MatchedTextMismatch,
+            FindingValidationError::InvalidEntityType,
+            FindingValidationError::InvalidConfidence,
+        ] {
+            let error = PrivacyError::invalid_finding(0, kind);
+            assert_eq!(
+                error.code().code(),
+                Code::InternalInvalidRequest,
+                "{kind:?}"
+            );
+        }
+
+        for kind in [
+            KeyProviderErrorKind::NotFound,
+            KeyProviderErrorKind::AccessDenied,
+            KeyProviderErrorKind::Unavailable,
+            KeyProviderErrorKind::ProviderError,
+        ] {
+            let error = PrivacyError::from_provider_error("/key", KeyProviderError::new(kind));
+            assert_eq!(error.code().code(), Code::KeyUnavailable, "{kind:?}");
+        }
+
+        for (kind, expected) in [
+            (TokenProviderErrorKind::NotFound, Code::PlaceholderUnknown),
+            (TokenProviderErrorKind::Expired, Code::TokenExpired),
+            (TokenProviderErrorKind::AccessDenied, Code::TokenUnavailable),
+            (TokenProviderErrorKind::Unavailable, Code::TokenUnavailable),
+            (
+                TokenProviderErrorKind::ProviderError,
+                Code::TokenUnavailable,
+            ),
+        ] {
+            let error = PrivacyError::from_token_provider_error(TokenProviderError::new(kind));
+            assert_eq!(error.code().code(), expected, "{kind:?}");
+        }
+    }
 }
