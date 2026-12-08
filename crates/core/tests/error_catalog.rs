@@ -1,5 +1,6 @@
 use datafog_core::PrivacyErrorCode;
 use datafog_core::errors::{Action, Code, REPORT_EMAIL};
+use datafog_core::model_scan::ModelError;
 use datafog_core::workspace::ErrorCode;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
@@ -158,4 +159,74 @@ fn every_workspace_detail_is_listed_under_its_code() {
 fn every_scanning_detail_is_listed_under_its_code() {
     assert_eq!(unique(&PrivacyErrorCode::ALL), PrivacyErrorCode::ALL.len());
     assert_listed(PrivacyErrorCode::ALL.map(|detail| (detail.code(), detail.as_str())));
+}
+
+// Every (code, reason) pair Core raises as a `ModelError`.
+const MODEL_ERRORS: [(&str, &str); 24] = [
+    ("invalid_configuration", "empty_value"),
+    ("invalid_configuration", "invalid_type"),
+    ("invalid_configuration", "invalid_value"),
+    ("invalid_configuration", "limit_exceeded"),
+    ("invalid_configuration", "missing_field"),
+    ("model_busy", "busy"),
+    ("model_cancelled", "cancelled"),
+    ("model_cleanup_failed", "process_cleanup_failed"),
+    ("model_inference_failed", "invalid_output"),
+    ("model_inference_failed", "runtime_error"),
+    ("model_load_failed", "asset_unavailable"),
+    ("model_load_failed", "integrity_mismatch"),
+    ("model_load_failed", "invalid_embedded_model"),
+    ("model_load_failed", "missing_asset"),
+    ("model_load_failed", "runtime_load_failed"),
+    ("model_load_failed", "runtime_unavailable"),
+    ("model_resource_exhausted", "limit_exceeded"),
+    ("model_resource_exhausted", "resource_exhausted"),
+    ("model_session_closed", "closed"),
+    ("model_session_failed", "failed"),
+    ("model_timeout", "deadline_exceeded"),
+    ("model_unavailable", "runtime_incompatible"),
+    ("model_unavailable", "unsupported_platform"),
+    ("internal_error", "operation_failed"),
+];
+
+fn model_error(code: &str, reason: &str) -> ModelError {
+    ModelError {
+        code: code.into(),
+        reason: reason.into(),
+        path: "/data".into(),
+        finding_index: None,
+    }
+}
+
+#[test]
+fn every_model_detail_is_listed_under_its_code() {
+    assert_listed(
+        MODEL_ERRORS.map(|(code, reason)| (model_error(code, reason).catalog_code(), code)),
+    );
+}
+
+#[test]
+fn model_errors_map_to_specific_codes() {
+    let code = |code, reason| model_error(code, reason).catalog_code();
+    assert_eq!(
+        code("model_resource_exhausted", "limit_exceeded"),
+        Code::ScanInputTooLarge
+    );
+    assert_eq!(
+        code("model_resource_exhausted", "resource_exhausted"),
+        Code::ModelUnavailable
+    );
+    assert_eq!(
+        code("model_session_failed", "failed"),
+        Code::ModelUnavailable
+    );
+    assert_eq!(
+        code("invalid_configuration", "invalid_value"),
+        Code::ScanInvalidSettings
+    );
+    assert_eq!(
+        code("invalid_finding", "invalid_value"),
+        Code::InternalInvalidRequest
+    );
+    assert_eq!(code("unknown_failure", "failed"), Code::InternalUnexpected);
 }

@@ -14,6 +14,7 @@ Earlier release notes are in [docs/releases](docs/releases/).
   its catalog code.
 - `PrivacyErrorCode::code()` maps each scanning and transformation failure to
   its catalog code.
+- `ModelError::catalog_code()` maps each model failure to its catalog code.
 
 ### Changed
 
