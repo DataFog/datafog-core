@@ -79,12 +79,16 @@ successful return grants permission to release the returned previews. It never
 sends a network message, confirms delivery or retries a send.
 
 A conflict, uncertain save, cancellation after submission or activation failure
-closes the Core owner and grants no handoff. An `outcome_unknown` error retains
+closes the Core owner and grants no handoff. An error with detail `outcome_unknown` retains
 the exact FogVault request ID. Unlock/reopen the raw vault as needed and call its
 `reconcileLatest(requestId)` before constructing a fresh adapter owner. Reopen
 authenticated saved state and require fresh preparation and approval; never reuse
-the old plan or infer that the save rolled back. Other error codes are preserved
-without copying plaintext or provider details into new messages.
+the old plan or infer that the save rolled back.
+
+`WorkspaceVaultError` exposes a catalog `code`, such as `vault.closed`, the
+specific `detail`, and the `action` that resolves it. FogVault failures report
+the same details as the native packages, such as `vault_conflict`, without
+copying plaintext or provider details into messages.
 
 `lock()` and `close()` revoke Core synchronously before their returned Promise
 awaits vault cleanup. Late mutation replies cannot activate a closed owner.

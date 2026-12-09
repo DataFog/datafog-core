@@ -1,4 +1,4 @@
-import {WorkspaceVaultError, bytes16, equalBytes, head, sameHead, encodeBinding, decodeBinding} from './binding.mjs';
+import {WorkspaceVaultError, vaultCall, bytes16, equalBytes, head, sameHead, encodeBinding, decodeBinding} from './binding.mjs';
 export {WorkspaceVaultError} from './binding.mjs';
 
 const constructorToken = Symbol('owned Core workspace');
@@ -63,7 +63,7 @@ export class FogVaultWorkspace {
     const owner = new FogVaultWorkspace(constructorToken, Workspace, vault, recordId, workspace);
     let payload;
     try {
-      owner.#receipt = receipt(await vault.receipt()); owner.#checkEpoch(0);
+      owner.#receipt = receipt(await vaultCall(() => vault.receipt())); owner.#checkEpoch(0);
       await owner.#requireVacant(0);
       payload = workspace.exportBundle();
       const initial = head(workspace.head());
@@ -79,9 +79,9 @@ export class FogVaultWorkspace {
     const wantedHead = expectedHead === undefined ? undefined : head(expectedHead);
     let record, workspace;
     try {
-      const before = receipt(await vault.receipt());
-      record = await vault.read(identity);
-      const after = receipt(await vault.receipt());
+      const before = receipt(await vaultCall(() => vault.receipt()));
+      record = await vaultCall(() => vault.read(identity));
+      const after = receipt(await vaultCall(() => vault.receipt()));
       if (!equalBytes(before.head_digest, after.head_digest) || before.generation !== after.generation) {
         throw new WorkspaceVaultError('reopen_required');
       }
@@ -121,7 +121,7 @@ export class FogVaultWorkspace {
       owner = new FogVaultWorkspace(constructorToken, Workspace, vault, recordId, workspace);
       const recovery = workspace.prepareRecovery(operationId), heads = recovery.heads();
       payload = recovery.exportCandidateBundle();
-      owner.#receipt = receipt(await vault.receipt()); owner.#checkEpoch(0);
+      owner.#receipt = receipt(await vaultCall(() => vault.receipt())); owner.#checkEpoch(0);
       await owner.#requireEmptyVault(0);
       await owner.#requireVacant(0);
       await owner.#save(payload, heads.expectedHead, heads.candidateHead, request, 0);
@@ -204,26 +204,26 @@ export class FogVaultWorkspace {
   async #requireVacant(epoch) {
     let record;
     try {
-      record = await this.#vault.read(this.#recordId); this.#checkEpoch(epoch);
+      record = await vaultCall(() => this.#vault.read(this.#recordId)); this.#checkEpoch(epoch);
       throw new WorkspaceVaultError('occupied_destination');
     } catch (error) {
       this.#checkEpoch(epoch);
-      if (error?.code !== 'NotFound') throw error;
+      if (error?.detail !== 'not_found') throw error;
     } finally { clear(record); }
-    const after = receipt(await this.#vault.receipt()); this.#checkEpoch(epoch);
+    const after = receipt(await vaultCall(() => this.#vault.receipt())); this.#checkEpoch(epoch);
     if (after.generation !== this.#receipt.generation || !equalBytes(after.head_digest, this.#receipt.head_digest)) {
       throw new WorkspaceVaultError('reopen_required');
     }
   }
 
   async #requireEmptyVault(epoch) {
-    const begun = await this.#vault.beginRecords(); this.#checkEpoch(epoch);
+    const begun = await vaultCall(() => this.#vault.beginRecords()); this.#checkEpoch(epoch);
     try {
       const captured = receipt(begun.receipt);
       if (captured.generation !== this.#receipt.generation || !equalBytes(captured.head_digest, this.#receipt.head_digest)) {
         throw new WorkspaceVaultError('reopen_required');
       }
-      const page = await this.#vault.recordPage(1); this.#checkEpoch(epoch);
+      const page = await vaultCall(() => this.#vault.recordPage(1)); this.#checkEpoch(epoch);
       const current = receipt(page.receipt);
       if (current.generation !== captured.generation || !equalBytes(current.head_digest, captured.head_digest)) {
         throw new WorkspaceVaultError('reopen_required');
@@ -231,15 +231,15 @@ export class FogVaultWorkspace {
       if (!Array.isArray(page.records) || page.records.length !== 0 || page.complete !== true) {
         throw new WorkspaceVaultError('occupied_destination');
       }
-    } finally { await this.#vault.cancelRecords(); this.#checkEpoch(epoch); }
+    } finally { await vaultCall(() => this.#vault.cancelRecords()); this.#checkEpoch(epoch); }
   }
 
   async #save(payload, parent, saved, requestId, epoch) {
     const metadata = encodeBinding(this.#namespace, this.#recordId, parent, saved);
     try {
-      const result = await this.#vault.save(this.#recordId, metadata, payload, {
+      const result = await vaultCall(() => this.#vault.save(this.#recordId, metadata, payload, {
         expectedRevision: this.#recordRevision, expectedHead: this.#receipt.head_digest.slice(), requestId,
-      });
+      }));
       this.#checkEpoch(epoch);
       const accepted = receipt(result.receipt);
       if (result.saved !== true || !equalBytes(accepted.request_id, requestId) || result.replay !== false ||
@@ -278,7 +278,7 @@ export class FogVaultWorkspace {
       return {previews, head: head(saved), recordRevision: this.#recordRevision, receipt: accepted};
     } catch (error) {
       this.#invalidate();
-      if (error?.code === 'OutcomeUnknown') throw new WorkspaceVaultError('outcome_unknown', error.requestId || request);
+      if (error?.detail === 'outcome_unknown') throw new WorkspaceVaultError('outcome_unknown', error.requestId || request);
       throw error;
     } finally { candidate?.close(); payload?.fill(0); this.#busy = false; }
   }
@@ -321,10 +321,10 @@ export class FogVaultWorkspace {
 
   lock() {
     if (!this.#closed) this.#invalidate();
-    return this.#vault.lock();
+    return vaultCall(() => this.#vault.lock());
   }
   close() {
     if (!this.#closed) this.#invalidate();
-    return this.#vault.close();
+    return vaultCall(() => this.#vault.close());
   }
 }

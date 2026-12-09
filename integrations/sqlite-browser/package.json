@@ -19,6 +19,7 @@
     "index.mjs",
     "index.d.ts",
     "binding.mjs",
+    "errors.js",
     "vault.mjs",
     "credentials.mjs",
     "worker.mjs",

@@ -141,7 +141,9 @@ export class SQLiteWorkspace {
     const identity = bytes16(recordId);
     const operation = operationId === undefined ? randomId() : bytes16(operationId);
     const request = requestId === undefined ? randomId() : bytes16(requestId);
-    const payload = await decryptArchive(backup.slice(), password);
+    const payload = await decryptArchive(backup.slice(), password).catch(() => {
+      throw new WorkspaceVaultError('invalid_credentials');
+    });
     try {
       if (payload.length <= 88 || payload.length > 16 * 1024 * 1024 + 88) throw new WorkspaceVaultError('invalid_record');
       const binding = decodeBinding(payload.subarray(0, 88));
@@ -239,7 +241,7 @@ export class SQLiteWorkspace {
       throw new WorkspaceVaultError('occupied_destination');
     } catch (error) {
       this.#checkEpoch(epoch);
-      if (error?.code !== 'NotFound') throw error;
+      if (error?.detail !== 'not_found') throw error;
     } finally { clear(record); }
     const after = receipt(await this.#vault.receipt()); this.#checkEpoch(epoch);
     if (after.revision !== this.#receipt.revision) {
@@ -309,7 +311,7 @@ export class SQLiteWorkspace {
       return {previews, head: head(saved), recordRevision: this.#recordRevision, receipt: accepted};
     } catch (error) {
       this.#invalidate(); await this.#vault.close();
-      if (error?.code === 'OutcomeUnknown' || error?.code === 'outcome_unknown') throw new WorkspaceVaultError('outcome_unknown', error.requestId || request);
+      if (error?.detail === 'outcome_unknown') throw new WorkspaceVaultError('outcome_unknown', error.requestId || request);
       throw error;
     } finally { candidate?.close(); payload?.fill(0); this.#busy = false; }
   }

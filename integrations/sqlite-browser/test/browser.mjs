@@ -178,7 +178,7 @@ globalThis.runFaults = async () => {
   const raw = await SQLiteVault.open({id, password: rotatedPassword});
   const receipt = await raw.receipt(), row = await raw.read(recordId);
   await raw.save(recordId, row.metadata, row.payload, {expectedRevision: row.revision, expectedVaultRevision: receipt.revision, requestId: random()});
-  await rejects(() => raw.save(recordId, row.metadata, row.payload, {expectedRevision: row.revision, expectedVaultRevision: receipt.revision, requestId: random()}), 'conflict');
+  await rejects(() => raw.save(recordId, row.metadata, row.payload, {expectedRevision: row.revision, expectedVaultRevision: receipt.revision, requestId: random()}), 'vault_conflict');
   await raw.close();
   cases.push('stale_complete_storage_revision_cas_rejected');
   const damagedId = '99'.repeat(16);

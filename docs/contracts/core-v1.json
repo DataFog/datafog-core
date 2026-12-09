@@ -25,7 +25,7 @@
     "workspaceContractVersion"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "a62cc8e66b6cf5ccbaa633b307db6c973feb3ac1c9a281939894aadb1a9febce"
+   "declarationsSha256": "b09029e6a80d98ead5f1727691475ce8d235081dcc6ed77629e043eeef962ef8"
   },
   "wasm": {
    "runtime": "bindings/wasm/index.js",
@@ -47,7 +47,7 @@
     "workspaceContractVersion"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "45ee5247357ea52e1c9be2ce22b7ec6f2ca68749285c3861c9ea5b550dab2734"
+   "declarationsSha256": "99334de323b71dc3242e81f0dbe16a8f79039919fdda25844d6f99076a5c6e1f"
   },
   "python": {
    "runtime": "bindings/python/python/datafog_core/__init__.py",
@@ -179,7 +179,7 @@
     "_WorkspaceTransformation",
     "panic_probe"
    ],
-   "declarationsSha256": "ae548047808b6287d2565e5fd6174230ac780e08c4beff3c5f100d165c3b82bf"
+   "declarationsSha256": "63b24d4efb2e9ed869841d6b0f3b56999154ca12219853caa287958104b6c81b"
   }
  },
  "workspaceErrorCodes": [
@@ -450,7 +450,7 @@
     "RestoreStream"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "a84426f25e8c57fe326d06133f22fb819fa7aca25358269ab01f9cbf13c8dbf7"
+   "declarationsSha256": "212eb1927960e43e5a47e563285603a3c9491a5a9c8e0a620d65c8984df942ed"
   },
   "fogvault-browser": {
    "runtime": "integrations/fogvault-browser/index.mjs",
@@ -460,7 +460,7 @@
     "WorkspaceVaultError"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "45db40cdbcac179dee5491f9a6e76168464f29c10f44f15529aa081c0daa6240"
+   "declarationsSha256": "5cf322e39cb6a81c8fe5c4c703166453d94a26682a4573a5d8931c9f89e3f3be"
   },
   "fogvault-legacy-browser": {
    "runtime": "integrations/fogvault-legacy-browser/index.mjs",
@@ -470,7 +470,7 @@
     "LegacyImportError"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "8fdf3addb03592d9a64f00fc6c8b38967dc35d3f5d42fd717e3c76d6c5a64ad3"
+   "declarationsSha256": "3e27dd80e77b76426546c3ceaddfb63e430a6c1464c41e6156149c0cc2d1bcbc"
   },
   "fogvault-python": {
    "runtime": "integrations/fogvault-python/src/lib.rs",
@@ -490,7 +490,7 @@
     "__version__"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "3b28a9d476bd505ce227e6d7a20bbf883a743faf67da9ca1e2a8c1db1683bb76"
+   "declarationsSha256": "3421f655f9f0be42e08e52d9c5e552050e75e9263a1e0846ea83cb5442ea9c2f"
   }
  },
  "rustIntegrations": [

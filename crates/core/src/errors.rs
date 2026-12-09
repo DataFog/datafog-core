@@ -88,12 +88,13 @@ pub enum Code {
     VaultUnsafeStorage,
     VaultUnreadable,
     VaultUnsupportedVersion,
+    VaultCancelled,
     InternalInvalidRequest,
     InternalUnexpected,
 }
 
 impl Code {
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::ScanInvalidSettings,
         Self::ScanInputTooLarge,
         Self::ModelTimeout,
@@ -117,6 +118,7 @@ impl Code {
         Self::VaultUnsafeStorage,
         Self::VaultUnreadable,
         Self::VaultUnsupportedVersion,
+        Self::VaultCancelled,
         Self::InternalInvalidRequest,
         Self::InternalUnexpected,
     ];
@@ -147,6 +149,7 @@ impl Code {
             Self::VaultUnsafeStorage => "vault.unsafe_storage",
             Self::VaultUnreadable => "vault.unreadable",
             Self::VaultUnsupportedVersion => "vault.unsupported_version",
+            Self::VaultCancelled => "vault.cancelled",
             Self::InternalInvalidRequest => "internal.invalid_request",
             Self::InternalUnexpected => "internal.unexpected",
         }
@@ -175,7 +178,8 @@ impl Code {
             | Self::PlaceholderUnknown
             | Self::TokenExpired
             | Self::VaultFull
-            | Self::VaultUnsafeStorage => Action::None,
+            | Self::VaultUnsafeStorage
+            | Self::VaultCancelled => Action::None,
         }
     }
 
@@ -207,6 +211,7 @@ impl Code {
             Self::VaultUnsafeStorage => "The vault file's permissions aren't secure.",
             Self::VaultUnreadable => "The vault's data can't be read.",
             Self::VaultUnsupportedVersion => "This vault was made by a newer version.",
+            Self::VaultCancelled => "The vault change was cancelled.",
             Self::InternalInvalidRequest => "An app sent an invalid request.",
             Self::InternalUnexpected => "An unexpected error has occurred.",
         }

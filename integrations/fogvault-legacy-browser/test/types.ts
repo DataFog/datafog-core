@@ -1,4 +1,4 @@
-import {LegacyBackupImport} from '@datafog/core-fogvault-legacy-browser';
+import {LegacyBackupImport,LegacyImportError,type DataFogErrorCode,type DataFogErrorAction} from '@datafog/core-fogvault-legacy-browser';
 import {Workspace} from '@datafog/wasm';
 import type {FogVault} from '@datafog/fogvault-browser';
 async function example(vault:FogVault,archive:Uint8Array){
@@ -11,3 +11,11 @@ async function example(vault:FogVault,archive:Uint8Array){
  await session.close();return revision;
 }
 void example;
+declare const failure:LegacyImportError;
+const failureCode:DataFogErrorCode=failure.code;
+const failureAction:DataFogErrorAction=failure.action;
+const failureDetail:string=failure.detail;
+void failureCode;void failureAction;void failureDetail;
+// @ts-expect-error codes are catalog codes, not free-form strings.
+const unknownCode:DataFogErrorCode='resource_limit';
+void unknownCode;

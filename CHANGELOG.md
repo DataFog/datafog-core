@@ -19,7 +19,10 @@ Earlier release notes are in [docs/releases](docs/releases/).
   that bindings report for an error.
 - `@datafog/wasm` and `@datafog/node` ship the error catalog as
   `errors.json`.
-- `@datafog/core-fogvault-node` ships the error catalog as `errors.js`.
+- `@datafog/core-fogvault-node`, `@datafog/core-fogvault-browser`,
+  `@datafog/core-sqlite-browser`, and `@datafog/core-fogvault-legacy-browser`
+  ship the error catalog as `errors.js`.
+- The `vault.cancelled` catalog code reports vault changes the app cancelled.
 
 ### Changed
 
@@ -51,6 +54,17 @@ Earlier release notes are in [docs/releases](docs/releases/).
   `foreign_plan`, `occupied_destination`, and `owner_closed` instead of
   `foreign_change`, `destination_occupied`, and `closed_owner`; and Python
   reports `reopen_required` when an owner must be reopened.
+- Breaking: `code` on `WorkspaceVaultError` (`@datafog/core-fogvault-browser`
+  and `@datafog/core-sqlite-browser`) and `LegacyImportError`
+  (`@datafog/core-fogvault-legacy-browser`) is now a catalog code, such as
+  `vault.closed`. The previous code is now `detail`, `action` says what
+  resolves the error, and `message` is the catalog's default message.
+- Breaking: `@datafog/core-fogvault-browser` reports FogVault vault failures as
+  `WorkspaceVaultError` with the native packages' details, such as
+  `vault_conflict` instead of `Conflict`. `@datafog/core-sqlite-browser`
+  reports `not_found`, `vault_conflict`, and `operation_reused` instead of
+  `NotFound`, `conflict`, and `request_reused`, and the legacy importer
+  reports `import_cancelled` instead of `cancelled`.
 
 ### Removed
 

@@ -80,13 +80,13 @@ function derive(password, salt, signal, profile = 1) {
   const valid = typeof password === "string" && password.isWellFormed() && passwordBytes.length > 0 && passwordBytes.length <= 1024;
   passwordBytes.fill(0);
   if (!valid) return Promise.reject(new HostError("invalid_credentials"));
-  if (signal?.aborted) return Promise.reject(new HostError("cancelled"));
+  if (signal?.aborted) return Promise.reject(new HostError("import_cancelled"));
   let worker;
   try { worker = new Worker(new URL("./kdf-worker.mjs", import.meta.url), { type: "module" }); }
   catch { return Promise.reject(new HostError("kdf_unavailable")); }
   return new Promise((resolve, reject) => {
     const stop = () => { worker.terminate(); signal?.removeEventListener("abort", cancel); };
-    const cancel = () => { stop(); reject(new HostError("cancelled")); };
+    const cancel = () => { stop(); reject(new HostError("import_cancelled")); };
     worker.onmessage = ({ data }) => { stop(); if (data.key instanceof Uint8Array && data.key.length === 32) resolve(data.key); else reject(new HostError(data.error === "kdf_unavailable" ? "kdf_unavailable" : "invalid_credentials")); };
     worker.onerror = () => { stop(); reject(new HostError("kdf_unavailable")); };
     signal?.addEventListener("abort", cancel, { once: true });

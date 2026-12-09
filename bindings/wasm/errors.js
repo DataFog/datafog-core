@@ -182,7 +182,8 @@ export default {
       "details": [
         "credential_storage_failed",
         "storage_failed",
-        "storage_error"
+        "storage_error",
+        "storage_unavailable"
       ]
     },
     "vault.wrong_credentials": {
@@ -217,7 +218,16 @@ export default {
       "action": "update",
       "message": "This vault was made by a newer version.",
       "details": [
-        "unsupported_envelope"
+        "unsupported_envelope",
+        "unsupported_cipher",
+        "unsupported_schema"
+      ]
+    },
+    "vault.cancelled": {
+      "action": "none",
+      "message": "The vault change was cancelled.",
+      "details": [
+        "import_cancelled"
       ]
     },
     "internal.invalid_request": {
@@ -267,7 +277,8 @@ export default {
         "stale_review",
         "invalid_key",
         "not_found",
-        "unsupported_capability"
+        "unsupported_capability",
+        "already_open"
       ]
     },
     "internal.unexpected": {

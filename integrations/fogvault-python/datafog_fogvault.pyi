@@ -25,6 +25,7 @@ _ErrorCode = Literal[
     "vault.unsafe_storage",
     "vault.unreadable",
     "vault.unsupported_version",
+    "vault.cancelled",
     "internal.invalid_request",
     "internal.unexpected",
 ]

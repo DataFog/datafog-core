@@ -14,7 +14,10 @@ export class SQLiteVault {
   reconcileLatest(requestId: Uint8Array): Promise<{revision: bigint; found: boolean}>;
 }
 
-export class WorkspaceVaultError extends Error {readonly code: string; readonly requestId?: Uint8Array;}
+export type DataFogErrorCode = "scan.invalid_settings" | "scan.input_too_large" | "model.timeout" | "model.busy" | "model.unavailable" | "model.cancelled" | "review.overlapping_findings" | "placeholder.invalid" | "placeholder.unknown" | "placeholder.unsupported_version" | "token.expired" | "token.unavailable" | "key.unavailable" | "vault.closed" | "vault.changed_elsewhere" | "vault.busy" | "vault.full" | "vault.save_uncertain" | "vault.storage_failed" | "vault.wrong_credentials" | "vault.unsafe_storage" | "vault.unreadable" | "vault.unsupported_version" | "vault.cancelled" | "internal.invalid_request" | "internal.unexpected";
+export type DataFogErrorAction = "retry" | "reload" | "change_settings" | "edit_text" | "update" | "report_issue" | "none";
+/** Catalog error: `code` and `action` come from the shared catalog; `detail` names the specific failure. */
+export class WorkspaceVaultError extends Error {readonly code: DataFogErrorCode; readonly detail: string; readonly action: DataFogErrorAction; readonly requestId?: Uint8Array;}
 /** One live prepared change per owner; discard unused plans promptly. */
 export interface WorkspaceVaultPlan {
   preview(): WorkspacePreview;

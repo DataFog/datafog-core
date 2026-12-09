@@ -14,7 +14,7 @@ export class SQLiteVault {
       const pending = this.#pending.get(data.id);
       if (!pending) return;
       this.#pending.delete(data.id);
-      if (data.error) pending.reject(new WorkspaceVaultError(data.error.code)); else pending.resolve(data.result);
+      if (data.error) pending.reject(new WorkspaceVaultError(data.error.detail)); else pending.resolve(data.result);
     };
     this.#worker.onerror = () => this.#revoke('outcome_unknown');
   }
