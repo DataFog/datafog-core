@@ -1,0 +1,58 @@
+---
+title: "2.0.0"
+description: "Report every error with a catalog code, a detail, and an action."
+---
+
+Core 2.0.0 reports every error from the same catalog in Rust, Python, Node.js,
+WebAssembly, and the Core-owned companion packages. The Core SDKs and
+companion packages share the 2.0.0 version. Findings, spans, transformations,
+Workspace contract 1, marker syntax, snapshot formats, and supported platforms
+remain unchanged from [1.8.1](/releases/1-8-1).
+
+## Install
+
+```sh
+python -m pip install datafog-core==2.0.0 datafog-fogvault==2.0.0
+npm install --save-exact @datafog/node@2.0.0 @datafog/wasm@2.0.0
+cargo add datafog-core@=2.0.0
+```
+
+Consumers constrained to `<2` must update their allowed major line. The
+independent FogVault engine keeps its own version.
+
+## Error codes
+
+Each error now carries:
+
+- `code`: a catalog code, such as `vault.closed`. The catalog has 26 codes in
+  eight categories.
+- `detail`: the specific failure, such as `closed_workspace`. This is the value
+  `code` held before 2.0.
+- `action`: what resolves the error, such as `retry` or `report_issue`.
+- A message: the catalog's default message for the code.
+
+The catalog ships as `errors.json` in `@datafog/wasm` and `@datafog/node`, as
+`errors.js` in the companion vault packages, and as `datafog_core::errors` in
+Rust. The new `vault.cancelled` code reports vault changes the app cancelled.
+
+The FogVault packages now report the same `detail` for the same failure across
+Node.js, Python, and the browser. Several details were renamed to match; see
+the [migration guide](/guides/migrating-to-core-2-0#other-changes).
+
+## Breaking changes
+
+- Code that compares `code` against a previous value, such as
+  `closed_workspace`, must compare `detail` instead, or branch on the new
+  catalog code.
+- Python binding failures that raised plain `RuntimeError` now raise
+  `DataFogInternalError`, which subclasses `RuntimeError`.
+- Rust: `workspace::ErrorCode::ResourceLimit` is replaced by `InputLimit`,
+  `CapacityLimit`, `RangeLimit`, and `ArithmeticLimit`.
+
+See [Migrating to Core 2.0](/guides/migrating-to-core-2-0) and
+[Errors](/reference/errors).
+
+## Dependency updates
+
+The Core and FogVault Native lockfiles move `serde`, `serde_core`, and
+`serde_derive` from the yanked 1.0.229 release to 1.0.230.

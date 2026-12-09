@@ -153,6 +153,7 @@
               {
                 "group": "Releases",
                 "pages": [
+                  "releases/2-0-0",
                   "releases/1-8-1",
                   "releases/1-8-0",
                   "releases/1-7-0",
