@@ -1,14 +1,14 @@
 ---
 title: "Migrate from datafog Python"
-description: "Move from datafog 4.8.x to the canonical datafog core 1.8.x Python API."
+description: "Move from datafog 4.8.x to the canonical datafog core Python API."
 icon: "arrow-right-arrow-left"
 ---
 
 This guide translates synchronous text detection and transformation calls from the
-`datafog` 4.8.x API to `datafog-core` 1.8.x. The packages version independently.
+`datafog` 4.8.x API to `datafog-core`. The packages version independently.
 The newer [`datafog` 4.12.0 release](https://github.com/DataFog/datafog-python/releases/tag/v4.12.0)
 requires `datafog-core~=1.5.0`. Use separate environments to compare that adapter
-with standalone Core 1.8.
+with standalone Core.
 
 datafog core makes detection results, text ranges, transformation policy, and
 provider-backed operations consistent across Rust, Python, Node.js, and
@@ -27,8 +27,8 @@ cross-runtime contract fits.
 python -m pip install 'datafog==4.8.*'
 ```
 
-```bash datafog core 1.8.x
-python -m pip install 'datafog-core==1.8.*'
+```bash datafog core
+python -m pip install datafog-core
 ```
 
 </CodeGroup>
@@ -39,7 +39,7 @@ python -m pip install 'datafog-core==1.8.*'
 from datafog.engine import Entity, redact, scan, scan_and_redact
 ```
 
-```python datafog core 1.8.x
+```python datafog core
 from datafog_core import Finding, scan, scan_and_transform, transform
 ```
 
@@ -68,7 +68,7 @@ for entity in result.entities:
     print(entity.type, entity.text, entity.start, entity.end)
 ```
 
-```python datafog core 1.8.x
+```python datafog core
 from datafog_core import scan
 
 findings = scan("Email jane@example.com")
@@ -88,7 +88,7 @@ Use `codepoint_range` when slicing a Python string. Use `byte_range` when
 addressing the UTF-8 encoded input. Both ranges are zero-based and
 end-exclusive.
 
-| datafog Python 4.8.x | datafog core 1.8.x |
+| datafog Python 4.8.x | datafog core |
 | --- | --- |
 | `ScanResult.entities` | The return value from `scan` |
 | `Entity.type` | `Finding.entity_type` |
@@ -122,7 +122,7 @@ result = scan_and_redact(
 print(result.redacted_text)
 ```
 
-```python datafog core 1.8.x
+```python datafog core
 from datafog_core import scan_and_transform
 
 result = scan_and_transform(
@@ -140,7 +140,7 @@ print(result.text)
 
 </CodeGroup>
 
-| datafog Python 4.8.x | datafog core 1.8.x |
+| datafog Python 4.8.x | datafog core |
 | --- | --- |
 | `scan_and_redact(...)` | `scan_and_transform(text, {"scan": ..., "transform": ...})` |
 | `redact(text, entities, ...)` | `transform(text, findings, config)` |
