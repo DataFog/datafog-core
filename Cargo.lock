@@ -80,7 +80,7 @@ checksum = "914a755b7c2d4af2bdcff7ce1739e2db9a1b81a9b07123d8015786ae03c0980d"
 
 [[package]]
 name = "datafog-core"
-version = "1.8.1"
+version = "2.0.0"
 dependencies = [
  "base64",
  "futures",
@@ -95,7 +95,7 @@ dependencies = [
 
 [[package]]
 name = "datafog-core-python"
-version = "1.8.1"
+version = "2.0.0"
 dependencies = [
  "datafog-core",
  "pyo3",
@@ -107,7 +107,7 @@ dependencies = [
 
 [[package]]
 name = "datafog-node"
-version = "1.8.1"
+version = "2.0.0"
 dependencies = [
  "datafog-core",
  "napi",
@@ -120,7 +120,7 @@ dependencies = [
 
 [[package]]
 name = "datafog-wasm"
-version = "1.8.1"
+version = "2.0.0"
 dependencies = [
  "datafog-core",
  "serde",
