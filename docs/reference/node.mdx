@@ -71,8 +71,10 @@ Intel macOS binaries remain available through 1.6.0. Subsequent releases omit
 
 ## Errors
 
-JavaScript operations throw `DataFogError` with stable `code`, optional
-`reason`, optional RFC 6901 `path`, and optional `findingIndex` properties.
+JavaScript operations throw `DataFogError` with a catalog `code`, the
+specific `detail`, an `action`, optional `reason`, optional RFC 6901 `path`,
+and optional `findingIndex` properties. The package ships the catalog as
+`errors.json`. See [Errors](/reference/errors).
 
 ## Structured JSON and PERSON fields
 

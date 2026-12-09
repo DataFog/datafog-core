@@ -1,8 +1,12 @@
 ---
 title: "Errors"
-description: "Handle stable error codes, machine-readable reasons, request paths, and provider failures."
+description: "Handle catalog error codes, details, and actions in every binding."
 icon: "triangle-exclamation"
 ---
+
+Every datafog core error carries a catalog `code`, the specific `detail` that
+failed, and an `action` that says what resolves it. Rust, Python, Node.js,
+WebAssembly, and the companion vault packages report the same values.
 
 Transformation and restoration failures are atomic: datafog core returns no
 partially transformed result.
@@ -11,99 +15,162 @@ partially transformed result.
 
 | Field | Meaning |
 | --- | --- |
-| `code` | Stable top-level error category |
-| `reason` | Optional machine-readable detail |
-| `message` | Sanitized human-readable explanation |
+| `code` | Catalog code, such as `vault.closed`. The part before the dot is the category. |
+| `detail` | The specific failure, such as `closed_workspace`, listed under `code` in the catalog |
+| `action` | What resolves the error; see [Actions](#actions) |
+| `message` | The catalog's default message for `code` |
+| `reason` | Optional finer detail for some failures, such as `invalid_type` |
 | `path` | Optional RFC 6901 request path |
 | `finding_index` / `findingIndex` | Optional index of an invalid or conflicting supplied finding |
 | `input_index` / `inputIndex` | Optional batch member index; finding indexes are local to that member |
 | `markerIssues` | Browser workspace preflight issues with kind and byte/codepoint/UTF-16 ranges |
 
-Error messages and metadata do not include matched PII, key material,
-credentials, token payloads, or restored plaintext.
+In Python, `str(error)` is the catalog message. Error messages and metadata do
+not include matched PII, key material, credentials, token payloads, or restored
+plaintext.
+
+<Tip>
+  Branch on `code`, and use `detail` only when one specific failure needs its
+  own handling. Don't branch on the message.
+</Tip>
+
+## Actions
+
+| Action | Default line | Meaning |
+| --- | --- | --- |
+| `retry` | Try again. | Repeating the same request can succeed. |
+| `reload` | Restart and try again. | Reopen the vault, model, or app, then repeat the request. |
+| `change_settings` | Check your settings. | Correct the configuration or policy. |
+| `edit_text` | Edit the text and try again. | Change the input text or findings. |
+| `update` | Update and try again. | The data was made by a newer version. |
+| `report_issue` | Report this to help@datafog.ai. | The failure points to a bug in an app or in datafog. |
+| `none` | | Nothing resolves it; tell the user what happened. |
+
+Only `retry` and `reload` mean that the same request can succeed later.
+
+## The catalog
+
+The catalog is `crates/core/errors.json`. Each package ships a copy:
+
+- Rust: `datafog_core::errors` provides `Code` and `Action`, with each code's
+  action and message.
+- `@datafog/wasm` and `@datafog/node`: `errors.json`.
+- `@datafog/core-fogvault-node`, `@datafog/core-fogvault-browser`,
+  `@datafog/core-sqlite-browser`, and `@datafog/core-fogvault-legacy-browser`:
+  `errors.js`.
+- TypeScript and Python type stubs list the codes as `DataFogErrorCode` and the
+  actions as `DataFogErrorAction`.
+
+See [Compatibility](/reference/compatibility) for how error codes are
+versioned.
 
 ## Error codes
 
-### Request validation
+Some details appear under more than one code. `resource_limit`, for example,
+reports `scan.input_too_large`, `vault.full`, `vault.busy`,
+`internal.invalid_request`, or `internal.unexpected`, depending on which limit
+was reached.
 
-- `invalid_configuration`
-- `invalid_finding`
-- `review_conflict`
+### Scanning
 
-`review_conflict` means overlap selection would leave part of another eligible
-finding untransformed. Resolve/correct the claims and obtain fresh review before
-retrying. No partial result or provider call occurs. Exact duplicates, complete
-containing coverage and explicit entity selection/allowlists retain their
-documented behavior; all supplied findings validate before filtering.
+| Code | Action | Message | Details |
+| --- | --- | --- | --- |
+| `scan.invalid_settings` | `change_settings` | The scan settings aren't valid. | `invalid_policy`, `invalid_configuration` |
+| `scan.input_too_large` | `edit_text` | The text is too long to check at once. | `resource_limit`, `model_resource_exhausted` |
+
+### Name and address model
+
+| Code | Action | Message | Details |
+| --- | --- | --- | --- |
+| `model.timeout` | `retry` | The name and address model timed out. | `model_timeout` |
+| `model.busy` | `retry` | The name and address model is busy. | `model_busy`, `model_session_busy` |
+| `model.unavailable` | `reload` | The name and address model is unavailable right now. | `model_session_closed`, `model_session_failed`, `model_inference_failed`, `model_load_failed`, `model_unavailable`, `model_resource_exhausted`, `model_cleanup_failed` |
+| `model.cancelled` | `none` | The name and address model stopped before it finished. | `model_cancelled`, `model_request_cancelled` |
+
+### Review
+
+| Code | Action | Message | Details |
+| --- | --- | --- | --- |
+| `review.overlapping_findings` | `edit_text` | Some findings overlap and can't be resolved automatically. | `review_conflict` |
+
+### Placeholders
+
+| Code | Action | Message | Details |
+| --- | --- | --- | --- |
+| `placeholder.invalid` | `edit_text` | A placeholder in the text is malformed. | `invalid_marker`, `invalid_token` |
+| `placeholder.unknown` | `none` | A placeholder wasn't found in the vault. | `token_not_found` |
+| `placeholder.unsupported_version` | `update` | This placeholder was made by a newer version. | `unsupported_token_version` |
+
+### Token providers
+
+| Code | Action | Message | Details |
+| --- | --- | --- | --- |
+| `token.expired` | `none` | This placeholder has expired. | `token_expired` |
+| `token.unavailable` | `retry` | Placeholders can't be restored right now. | `token_access_denied`, `invalid_token_material`, `token_provider_unavailable`, `token_provider_error` |
 
 ### Key providers
 
-- `key_provider_required`
-- `key_not_found`
-- `key_access_denied`
-- `key_provider_unavailable`
-- `invalid_key_material`
-- `key_provider_error`
+| Code | Action | Message | Details |
+| --- | --- | --- | --- |
+| `key.unavailable` | `retry` | The encryption key is unavailable. | `key_not_found`, `key_access_denied`, `key_provider_unavailable`, `invalid_key_material`, `key_provider_error`, `kdf_unavailable`, `credential_store_unavailable`, `key_request_cancelled` |
 
-### Token providers and envelopes
+### Vaults
 
-- `token_provider_required`
-- `invalid_token`
-- `unsupported_token_version`
-- `token_not_found`
-- `token_expired`
-- `token_access_denied`
-- `invalid_token_material`
-- `token_provider_unavailable`
-- `token_provider_error`
+| Code | Action | Message | Details |
+| --- | --- | --- | --- |
+| `vault.closed` | `reload` | The vault is closed. | `closed_workspace`, `owner_closed`, `reopen_required`, `ownership_transferred`, `import_closed`, `import_requires_reopen`, `closed_owner`, `workspace_closed`, `vault_locked` |
+| `vault.changed_elsewhere` | `retry` | The vault changed in another tab or window. | `workspace_conflict`, `stale_plan`, `vault_conflict` |
+| `vault.busy` | `retry` | The vault is busy with another change. | `resource_limit`, `operation_in_progress`, `vault_busy`, `workspace_busy` |
+| `vault.full` | `none` | The vault has reached its size limit. | `resource_limit`, `capacity` |
+| `vault.save_uncertain` | `reload` | The last change may not have been saved. | `outcome_unknown`, `saved_but_not_activated` |
+| `vault.storage_failed` | `retry` | The vault couldn't be saved to storage. | `credential_storage_failed`, `storage_failed`, `storage_error`, `storage_unavailable` |
+| `vault.wrong_credentials` | `retry` | The vault password is incorrect. | `invalid_credentials` |
+| `vault.unsafe_storage` | `none` | The vault file's permissions aren't secure. | `unsafe_path`, `unsafe_permissions` |
+| `vault.unreadable` | `report_issue` | The vault's data can't be read. | `invalid_snapshot`, `invalid_record`, `invalid_backup`, `invalid_envelope`, `invalid_import`, `vault_integrity`, `crypto_failed` |
+| `vault.unsupported_version` | `update` | This vault was made by a newer version. | `unsupported_envelope`, `unsupported_cipher`, `unsupported_schema` |
+| `vault.cancelled` | `none` | The vault change was cancelled. | `import_cancelled` |
 
-### Capability and engine failures
+### Internal
 
-- `unsupported_strategy`
-- `internal_error`
+| Code | Action | Message | Details |
+| --- | --- | --- | --- |
+| `internal.invalid_request` | `report_issue` | An app sent an invalid request. | `inactive_plan`, `invalid_finding`, `invalid_encoding`, `inactive_stream`, `invalid_batch`, `invalid_operation_id`, `invalid_operation`, `operation_reused`, `invalid_conversation`, `conversation_unknown`, `conversation_pending`, `invalid_send_intent`, `key_provider_required`, `token_provider_required`, `unsupported_strategy`, `approval_required`, `binding_mismatch`, `foreign_plan`, `foreign_or_consumed_plan`, `invalid_binding`, `invalid_head`, `invalid_identity`, `invalid_owner`, `invalid_receipt`, `invalid_save_confirmation`, `occupied_destination`, `invalid_transport`, `destination_occupied`, `foreign_change`, `invalid_tenant`, `unsupported_method`, `unsupported_native_target`, `unsupported_profile`, `wrong_tenant`, `wrong_thread`, `invalid_app_id`, `key_required`, `resource_limit`, `invalid_input`, `invalid_key_selector`, `stale_review`, `invalid_key`, `not_found`, `unsupported_capability`, `already_open` |
+| `internal.unexpected` | `report_issue` | An unexpected error has occurred. | `resource_limit`, `internal_error`, `cleanup_failed`, `native_error`, `offset_conversion_failed`, `serialization_failed`, `vault_error` |
 
-### Workspace operations
+## Notes on specific errors
 
-- `invalid_batch`
-- `closed_workspace`
-- `inactive_plan`
-- `workspace_conflict`
-- `invalid_marker`
-- `invalid_snapshot`
-- `invalid_operation_id`, `invalid_operation`, `operation_reused`
-- `invalid_policy`
-- `invalid_conversation`, `conversation_unknown`, `conversation_pending`, `invalid_send_intent`
-- `inactive_stream`, `invalid_encoding`
-- `resource_limit`
+`review.overlapping_findings` (`review_conflict`) means overlap selection would
+leave part of another eligible finding untransformed. Resolve or correct the
+claims and obtain fresh review before retrying. No partial result or provider
+call occurs. Exact duplicates, complete containing coverage, and explicit
+entity selection and allowlists retain their documented behavior; all supplied
+findings validate before filtering.
 
 `Workspace.restoreReport` returns marker issues with `text: null`; the strict
-`Workspace.restore` wrapper throws `invalid_marker` for those issues. Validation
-and resource errors can still throw from either call. Source preparation rejects
-invalid markers before approval and may carry `markerIssues` on the error.
-
-### Optional browser model operations
-
-- `model_load_failed`
-- `model_inference_failed`
-- `model_resource_exhausted`
-- `model_session_busy`
-- `model_session_closed`
-- `model_cleanup_failed`
+`Workspace.restore` wrapper throws `placeholder.invalid` (`invalid_marker`) for
+those issues. Validation and resource errors can still throw from either call.
+Source preparation rejects invalid markers before approval and may carry
+`markerIssues` on the error.
 
 Some model pre-validation and initialization failures are native JavaScript
 exceptions. Catch those at the host boundary too; do not treat failures as an
 empty successful scan or an implicit rule-only fallback.
 
-See the [browser SDK declarations](https://github.com/DataFog/datafog-core/blob/main/bindings/wasm/index.d.ts) for the complete `DataFogErrorCode` union.
-
 ## JavaScript example
 
 ```javascript
+import { DataFogError } from "@datafog/node";
+
 try {
   scanAndTransform(text, config);
 } catch (error) {
-  if (error instanceof DataFogError) {
-    console.error(error.code, error.path);
+  if (!(error instanceof DataFogError)) throw error;
+  if (error.code === "scan.input_too_large") {
+    showMessage(error.message);
+  } else if (error.action === "retry") {
+    scheduleRetry();
+  } else {
+    console.error(error.code, error.detail, error.path);
   }
 }
 ```
@@ -116,9 +183,22 @@ from datafog_core import DataFogConfigurationError
 try:
     scan_and_transform(text, config)
 except DataFogConfigurationError as error:
-    print(error.code, error.reason, error.path)
+    print(error.code, error.detail, error.action, error.path)
 ```
 
-<Tip>
-  Branch on `code` and `reason`, not on the human-readable message.
-</Tip>
+## Rust example
+
+```rust
+use datafog_core::errors::Action;
+
+match scan_and_transform(text, &config) {
+    Ok(result) => use_result(result),
+    Err(error) => {
+        let code = error.code().code();
+        if code.action() == Action::Retry {
+            schedule_retry();
+        }
+        eprintln!("{} ({}): {}", code.as_str(), error.code().as_str(), code.message());
+    }
+}
+```

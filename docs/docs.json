@@ -101,6 +101,7 @@
             "group": "Guides",
             "pages": [
               "guides/migrating-from-datafog-python",
+              "guides/migrating-to-core-2-0",
               "guides/migrating-to-core-1-5",
               "guides/configuration",
               "guides/email-boundaries",
@@ -152,6 +153,7 @@
               {
                 "group": "Releases",
                 "pages": [
+                  "releases/2-0-0",
                   "releases/1-8-1",
                   "releases/1-8-0",
                   "releases/1-7-0",

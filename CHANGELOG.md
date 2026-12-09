@@ -6,6 +6,8 @@ Earlier release notes are in [docs/releases](docs/releases/).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-08
+
 ### Added
 
 - `datafog_core::errors` exposes the error catalog in Rust: `Code` with each
@@ -70,6 +72,11 @@ Earlier release notes are in [docs/releases](docs/releases/).
 
 - Breaking for Rust callers: `workspace::ErrorCode::ResourceLimit`. Use
   `InputLimit`, `CapacityLimit`, `RangeLimit`, or `ArithmeticLimit`.
+
+### Fixed
+
+- Replace the yanked serde 1.0.229 with 1.0.230 in the Core and FogVault
+  Native lockfiles.
 
 ## [1.8.1] - 2026-12-07
 

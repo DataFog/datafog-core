@@ -101,8 +101,9 @@ async def restore_batch(scope: str, items: list[dict]) -> list[dict]:
 - `DataFogKeyProviderError`
 - `DataFogInternalError`
 
-Exceptions expose stable `code`, optional `reason`, optional `path`, and
-optional `finding_index` attributes. See [Errors](/reference/errors).
+Exceptions expose a catalog `code`, the specific `detail`, an `action`,
+optional `reason`, optional `path`, and optional `finding_index` attributes.
+`str(error)` is the catalog message. See [Errors](/reference/errors).
 
 ## Model detection and encrypted storage
 

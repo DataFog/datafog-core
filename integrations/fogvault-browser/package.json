@@ -1,6 +1,6 @@
 {
   "name": "@datafog/core-fogvault-browser",
-  "version": "1.8.1",
+  "version": "2.0.0",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -24,7 +24,7 @@
     "LICENSE"
   ],
   "peerDependencies": {
-    "@datafog/wasm": "^1.8.1",
+    "@datafog/wasm": "^2.0.0",
     "@datafog/fogvault-browser": "0.1.0"
   },
   "scripts": {

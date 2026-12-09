@@ -1,0 +1,214 @@
+---
+title: "Migrating to Core 2.0"
+description: "Move error handling from the previous error codes to the catalog."
+---
+
+Core 2.0 reports every error with a catalog `code`, such as `vault.closed`.
+The code that errors reported before 2.0 is now `detail`. Findings, spans,
+transformations, marker syntax, snapshot formats, and Workspace contract 1 are
+unchanged from 1.8.1. Pin `datafog-core==1.8.1`, `@datafog/node@1.8.1`, or
+`@datafog/wasm@1.8.1` to keep the previous error codes.
+
+See [Errors](/reference/errors) for the catalog, its actions, and its messages.
+
+## What changed
+
+- `code` is a catalog code instead of the specific failure. The catalog has 26
+  codes in eight categories: `scan`, `model`, `review`, `placeholder`, `token`,
+  `key`, `vault`, and `internal`.
+- `detail` holds the specific failure that `code` held before, such as
+  `closed_workspace`.
+- `action` says what resolves the error: `retry`, `reload`,
+  `change_settings`, `edit_text`, `update`, `report_issue`, or `none`.
+- The message is the catalog's default message for the code. In Python,
+  `str(error)` returns it.
+- `reason`, `path`, `finding_index` / `findingIndex`, `input_index` /
+  `inputIndex`, and `markerIssues` are unchanged.
+
+This applies to `DataFogError` in `@datafog/node` and `@datafog/wasm`, the
+`datafog_core` exceptions, `DataFogVaultError` in
+`@datafog/core-fogvault-node`, `FogVaultWorkspaceError` in
+`datafog-fogvault`, `WorkspaceVaultError` in `@datafog/core-fogvault-browser`
+and `@datafog/core-sqlite-browser`, and `LegacyImportError` in
+`@datafog/core-fogvault-legacy-browser`.
+
+## Update your error handling
+
+The quickest change is to compare `detail` wherever you compared `code`:
+
+```javascript
+// Before
+if (error.code === "closed_workspace") reopen();
+
+// After
+if (error.detail === "closed_workspace") reopen();
+```
+
+Most handlers can branch on the catalog code or the action instead, which
+covers every failure with the same fix:
+
+```javascript
+if (error.code === "vault.closed") reopen();
+if (error.action === "retry") scheduleRetry();
+```
+
+```python
+except DataFogWorkspaceError as error:
+    if error.code == "vault.closed":
+        reopen()
+```
+
+## Other changes
+
+- Python binding failures that raised plain `RuntimeError`, such as result
+  serialization failures, now raise `DataFogInternalError` with the
+  `internal.unexpected` code. `DataFogInternalError` subclasses
+  `RuntimeError`, so existing `except RuntimeError` handlers still catch it.
+- `BrowserWorkspaceError` from `@datafog/wasm/cnn/workspace` extends
+  `DataFogError`.
+- Rust: `workspace::ErrorCode::ResourceLimit` is removed. Core raises
+  `InputLimit`, `CapacityLimit`, `RangeLimit`, or `ArithmeticLimit` instead.
+  All four still serialize as `resource_limit`.
+- The FogVault packages report the same `detail` for the same failure:
+  - `datafog-fogvault` storage failures use snake_case details, such as
+    `capacity` and `vault_conflict` instead of `Capacity` and `Conflict`, and
+    report `reopen_required` when an owner must be reopened.
+  - `@datafog/core-fogvault-node` reports `foreign_plan`,
+    `occupied_destination`, and `owner_closed` instead of `foreign_change`,
+    `destination_occupied`, and `closed_owner`.
+  - `@datafog/core-fogvault-browser` reports FogVault vault failures as
+    `WorkspaceVaultError` with the same details, such as `vault_conflict`
+    instead of `Conflict`.
+  - `@datafog/core-sqlite-browser` reports `not_found`, `vault_conflict`, and
+    `operation_reused` instead of `NotFound`, `conflict`, and
+    `request_reused`.
+  - `@datafog/core-fogvault-legacy-browser` reports `import_cancelled` with
+    the new `vault.cancelled` code instead of `cancelled`.
+
+## Previous codes
+
+Each previous code is now a `detail` under one catalog code. A
+`resource_limit` or `model_resource_exhausted` detail reports a different
+catalog code depending on which limit was reached.
+
+| Previous `code`, now `detail` | New `code` |
+| --- | --- |
+| `already_open` | `internal.invalid_request` |
+| `approval_required` | `internal.invalid_request` |
+| `binding_mismatch` | `internal.invalid_request` |
+| `capacity` | `vault.full` |
+| `cleanup_failed` | `internal.unexpected` |
+| `closed_owner` | `vault.closed` |
+| `closed_workspace` | `vault.closed` |
+| `conversation_pending` | `internal.invalid_request` |
+| `conversation_unknown` | `internal.invalid_request` |
+| `credential_storage_failed` | `vault.storage_failed` |
+| `credential_store_unavailable` | `key.unavailable` |
+| `crypto_failed` | `vault.unreadable` |
+| `destination_occupied` | `internal.invalid_request` |
+| `foreign_change` | `internal.invalid_request` |
+| `foreign_or_consumed_plan` | `internal.invalid_request` |
+| `foreign_plan` | `internal.invalid_request` |
+| `import_cancelled` | `vault.cancelled` |
+| `import_closed` | `vault.closed` |
+| `import_requires_reopen` | `vault.closed` |
+| `inactive_plan` | `internal.invalid_request` |
+| `inactive_stream` | `internal.invalid_request` |
+| `internal_error` | `internal.unexpected` |
+| `invalid_app_id` | `internal.invalid_request` |
+| `invalid_backup` | `vault.unreadable` |
+| `invalid_batch` | `internal.invalid_request` |
+| `invalid_binding` | `internal.invalid_request` |
+| `invalid_configuration` | `scan.invalid_settings` |
+| `invalid_conversation` | `internal.invalid_request` |
+| `invalid_credentials` | `vault.wrong_credentials` |
+| `invalid_encoding` | `internal.invalid_request` |
+| `invalid_envelope` | `vault.unreadable` |
+| `invalid_finding` | `internal.invalid_request` |
+| `invalid_head` | `internal.invalid_request` |
+| `invalid_identity` | `internal.invalid_request` |
+| `invalid_import` | `vault.unreadable` |
+| `invalid_input` | `internal.invalid_request` |
+| `invalid_key` | `internal.invalid_request` |
+| `invalid_key_material` | `key.unavailable` |
+| `invalid_key_selector` | `internal.invalid_request` |
+| `invalid_marker` | `placeholder.invalid` |
+| `invalid_operation` | `internal.invalid_request` |
+| `invalid_operation_id` | `internal.invalid_request` |
+| `invalid_owner` | `internal.invalid_request` |
+| `invalid_policy` | `scan.invalid_settings` |
+| `invalid_receipt` | `internal.invalid_request` |
+| `invalid_record` | `vault.unreadable` |
+| `invalid_save_confirmation` | `internal.invalid_request` |
+| `invalid_send_intent` | `internal.invalid_request` |
+| `invalid_snapshot` | `vault.unreadable` |
+| `invalid_tenant` | `internal.invalid_request` |
+| `invalid_token` | `placeholder.invalid` |
+| `invalid_token_material` | `token.unavailable` |
+| `invalid_transport` | `internal.invalid_request` |
+| `kdf_unavailable` | `key.unavailable` |
+| `key_access_denied` | `key.unavailable` |
+| `key_not_found` | `key.unavailable` |
+| `key_provider_error` | `key.unavailable` |
+| `key_provider_required` | `internal.invalid_request` |
+| `key_provider_unavailable` | `key.unavailable` |
+| `key_request_cancelled` | `key.unavailable` |
+| `key_required` | `internal.invalid_request` |
+| `model_busy` | `model.busy` |
+| `model_cancelled` | `model.cancelled` |
+| `model_cleanup_failed` | `model.unavailable` |
+| `model_inference_failed` | `model.unavailable` |
+| `model_load_failed` | `model.unavailable` |
+| `model_request_cancelled` | `model.cancelled` |
+| `model_resource_exhausted` | `scan.input_too_large`, `model.unavailable` |
+| `model_session_busy` | `model.busy` |
+| `model_session_closed` | `model.unavailable` |
+| `model_session_failed` | `model.unavailable` |
+| `model_timeout` | `model.timeout` |
+| `model_unavailable` | `model.unavailable` |
+| `native_error` | `internal.unexpected` |
+| `not_found` | `internal.invalid_request` |
+| `occupied_destination` | `internal.invalid_request` |
+| `offset_conversion_failed` | `internal.unexpected` |
+| `operation_in_progress` | `vault.busy` |
+| `operation_reused` | `internal.invalid_request` |
+| `outcome_unknown` | `vault.save_uncertain` |
+| `owner_closed` | `vault.closed` |
+| `ownership_transferred` | `vault.closed` |
+| `reopen_required` | `vault.closed` |
+| `resource_limit` | `scan.input_too_large`, `vault.busy`, `vault.full`, `internal.invalid_request`, `internal.unexpected` |
+| `review_conflict` | `review.overlapping_findings` |
+| `saved_but_not_activated` | `vault.save_uncertain` |
+| `serialization_failed` | `internal.unexpected` |
+| `stale_plan` | `vault.changed_elsewhere` |
+| `stale_review` | `internal.invalid_request` |
+| `storage_error` | `vault.storage_failed` |
+| `storage_failed` | `vault.storage_failed` |
+| `storage_unavailable` | `vault.storage_failed` |
+| `token_access_denied` | `token.unavailable` |
+| `token_expired` | `token.expired` |
+| `token_not_found` | `placeholder.unknown` |
+| `token_provider_error` | `token.unavailable` |
+| `token_provider_required` | `internal.invalid_request` |
+| `token_provider_unavailable` | `token.unavailable` |
+| `unsafe_path` | `vault.unsafe_storage` |
+| `unsafe_permissions` | `vault.unsafe_storage` |
+| `unsupported_capability` | `internal.invalid_request` |
+| `unsupported_cipher` | `vault.unsupported_version` |
+| `unsupported_envelope` | `vault.unsupported_version` |
+| `unsupported_method` | `internal.invalid_request` |
+| `unsupported_native_target` | `internal.invalid_request` |
+| `unsupported_profile` | `internal.invalid_request` |
+| `unsupported_schema` | `vault.unsupported_version` |
+| `unsupported_strategy` | `internal.invalid_request` |
+| `unsupported_token_version` | `placeholder.unsupported_version` |
+| `vault_busy` | `vault.busy` |
+| `vault_conflict` | `vault.changed_elsewhere` |
+| `vault_error` | `internal.unexpected` |
+| `vault_integrity` | `vault.unreadable` |
+| `vault_locked` | `vault.closed` |
+| `workspace_busy` | `vault.busy` |
+| `workspace_closed` | `vault.closed` |
+| `workspace_conflict` | `vault.changed_elsewhere` |
+| `wrong_tenant` | `internal.invalid_request` |
+| `wrong_thread` | `internal.invalid_request` |
