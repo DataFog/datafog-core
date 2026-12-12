@@ -98,7 +98,7 @@ jobs:
           targets: wasm32-unknown-unknown
       - name: Install isolated FogVault integration toolchain
         run: rustup toolchain install 1.94.1 --profile minimal --target wasm32-unknown-unknown --component rustfmt --component clippy
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '25.8.2'
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
