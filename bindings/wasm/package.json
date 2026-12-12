@@ -53,7 +53,7 @@
     "test:package": "node ../../scripts/test-wasm-package.mjs"
   },
   "devDependencies": {
-    "playwright": "1.62.1",
+    "playwright": "1.65.2",
     "typescript": "7.0.2"
   },
   "dependencies": {
