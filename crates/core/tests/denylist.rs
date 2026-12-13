@@ -260,3 +260,11 @@ fn workspace_saved_keep_or_not_sensitive_cannot_override_a_current_explicit_deny
         assert!(review.candidates.iter().all(|c| !c.eligible));
     }
 }
+
+#[test]
+fn explicit_numeric_rules_still_match_decimal_parts_when_requested() {
+    let text = "Cost $16.22";
+    let found = denied(text, json!([{"phrase":"16","boundary":"substring"}]));
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].matched_text, "16");
+}

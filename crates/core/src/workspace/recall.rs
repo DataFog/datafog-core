@@ -146,6 +146,43 @@ fn word_character(regex: &Regex, value: char) -> bool {
     regex.is_match(value.encode_utf8(&mut bytes))
 }
 
+// Check original characters, since normalization collapses tabs and newlines
+// into spaces. A separator joins digits only when a digit lies on both sides.
+// Whole integers (including currency and percentages) remain recallable.
+fn numeric_separator(c: char) -> bool {
+    matches!(
+        c,
+        '.' | ','
+            | '٬'
+            | '٫'
+            | '\u{00a0}'
+            | '\u{202f}'
+            | '\u{2009}'
+            | ' '
+            | '\''
+            | '’'
+            | '，'
+            | '．'
+    )
+}
+
+// Treat ordinary spaces as grouping only before a three-digit group.
+// This preserves separate numbers such as "16 16" in tabular text.
+fn joins_number(text: &str, at: usize, before: bool) -> bool {
+    let (left, right) = text.split_at(at);
+    let mut prefix = left.chars().rev();
+    let mut suffix = right.chars();
+    let separator = if before { prefix.next() } else { suffix.next() };
+    if !separator.is_some_and(numeric_separator) || !prefix.next().is_some_and(char::is_numeric) {
+        return false;
+    }
+    if separator == Some(' ') {
+        suffix.take(4).take_while(|c| c.is_numeric()).count() == 3
+    } else {
+        suffix.next().is_some_and(char::is_numeric)
+    }
+}
+
 pub(super) fn find(state: &State, text: &str) -> Result<RecallResult> {
     if text.len() > MAX_SOURCE_BYTES {
         return Err(error(ErrorCode::InputLimit));
@@ -207,12 +244,14 @@ pub(super) fn find(state: &State, text: &str) -> Result<RecallResult> {
                 continue;
             }
             let mut node = 0;
+            let mut numeric = true;
             for unit in &units[start..] {
                 work.charge(1)?;
                 let Some(&child) = nodes[node].children.get(&unit.value) else {
                     break;
                 };
                 node = child;
+                numeric = numeric && (unit.value.is_numeric() || numeric_separator(unit.value));
                 if !unit.last {
                     continue;
                 }
@@ -243,6 +282,13 @@ pub(super) fn find(state: &State, text: &str) -> Result<RecallResult> {
                                 .chars()
                                 .next()
                                 .is_some_and(|c| word_character(&word, c)))
+                    {
+                        continue;
+                    }
+                    if numeric
+                        && ((units[start].value.is_numeric()
+                            && joins_number(text, range.start, true))
+                            || (unit.value.is_numeric() && joins_number(text, range.end, false)))
                     {
                         continue;
                     }
