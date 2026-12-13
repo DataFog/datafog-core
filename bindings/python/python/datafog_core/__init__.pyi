@@ -665,8 +665,8 @@ class _WorkspacePreview(TypedDict):
     text: str
     transformations: list[_WorkspaceTransformation]
 class _WorkspaceSnapshotFormat(TypedDict):
-    currentVersion: Literal[1, 2, 3, 4]
-    candidateVersion: Literal[1, 2, 3, 4]
+    currentVersion: Literal[1, 2, 3, 4, 5]
+    candidateVersion: Literal[1, 2, 3, 4, 5]
 class _WorkspaceRuleEdit(TypedDict):
     entityType: str
     rule: Literal["hide", "keep"] | None
@@ -685,7 +685,7 @@ class _WorkspaceChoice(TypedDict):
     value: str
     disposition: Literal["keep", "not_sensitive"]
 class _WorkspacePolicy(TypedDict):
-    snapshotVersion: Literal[1, 2, 3, 4]
+    snapshotVersion: Literal[1, 2, 3, 4, 5]
     defaultRule: Literal["hide"]
     protectedTypes: list[str]
     rules: list[_WorkspaceRule]
