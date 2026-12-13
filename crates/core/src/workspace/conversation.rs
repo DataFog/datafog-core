@@ -771,6 +771,7 @@ impl Workspace {
             operation.id,
             Some(operation.occurred_at_ms),
             true,
+            false,
         )?;
         let pending = plan
             .pending
@@ -1099,6 +1100,7 @@ mod tests {
             let display = format!("{index:02}{}", "x".repeat(length - 2));
             state.entries.insert(
                 Identity {
+                    restore_only: false,
                     entity_type: "CUSTOM".into(),
                     key: identity_key(&display),
                 },
@@ -1127,6 +1129,7 @@ mod tests {
         entry.display = format!("16{}", "x".repeat(length - 2));
         state.entries.insert(
             Identity {
+                restore_only: false,
                 entity_type: "CUSTOM".into(),
                 key: identity_key(&entry.display),
             },

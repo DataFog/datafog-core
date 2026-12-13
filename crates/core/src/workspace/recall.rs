@@ -151,7 +151,7 @@ pub(super) fn find(state: &State, text: &str) -> Result<RecallResult> {
         return Err(error(ErrorCode::InputLimit));
     }
     let markers = committed_marker_ranges(text, &marker_lookup(state))?;
-    if state.entries.is_empty() || text.trim().is_empty() {
+    if text.trim().is_empty() || state.entries.keys().all(|key| key.restore_only) {
         return Ok(RecallResult {
             head: state.head,
             findings: Vec::new(),
@@ -162,7 +162,7 @@ pub(super) fn find(state: &State, text: &str) -> Result<RecallResult> {
     let identities: Vec<_> = state
         .entries
         .keys()
-        .filter(|identity| state.hides(identity))
+        .filter(|identity| !identity.restore_only && state.hides(identity))
         .collect();
     let mut nodes = vec![Node::default()];
     let mut work = Budget(MAX_WORK);

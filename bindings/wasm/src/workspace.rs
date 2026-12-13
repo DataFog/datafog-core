@@ -468,6 +468,21 @@ impl WasmWorkspace {
         Ok(value)
     }
     pub fn prepare_review(&mut self, inputs_json: &str, operation: &[u8]) -> Result<u32, JsValue> {
+        self.review_plan(inputs_json, operation, false)
+    }
+    pub fn prepare_restore_only_review(
+        &mut self,
+        inputs_json: &str,
+        operation: &[u8],
+    ) -> Result<u32, JsValue> {
+        self.review_plan(inputs_json, operation, true)
+    }
+    fn review_plan(
+        &mut self,
+        inputs_json: &str,
+        operation: &[u8],
+        restore_only: bool,
+    ) -> Result<u32, JsValue> {
         if inputs_json.len() > workspace::MAX_BUNDLE_BYTES {
             return Err(failure(ErrorCode::InputLimit));
         }
@@ -491,10 +506,13 @@ impl WasmWorkspace {
             .next_plan
             .checked_add(1)
             .ok_or_else(|| failure(ErrorCode::ArithmeticLimit))?;
-        let plan = self
-            .inner
-            .prepare_review(&borrowed, id(operation)?)
-            .map_err(from_error)?;
+        let plan = if restore_only {
+            self.inner
+                .prepare_restore_only_review(&borrowed, id(operation)?)
+        } else {
+            self.inner.prepare_review(&borrowed, id(operation)?)
+        }
+        .map_err(from_error)?;
         let handle = self.next_plan;
         self.plans.insert(handle, plan);
         self.next_plan = next;
@@ -566,6 +584,22 @@ impl WasmWorkspace {
         operation_id: &[u8],
         context: Option<String>,
     ) -> Result<u32, JsValue> {
+        self.batch_plan(inputs_json, operation_id, context, false)
+    }
+    pub fn prepare_restore_only_batch(
+        &mut self,
+        inputs_json: &str,
+        operation_id: &[u8],
+    ) -> Result<u32, JsValue> {
+        self.batch_plan(inputs_json, operation_id, None, true)
+    }
+    fn batch_plan(
+        &mut self,
+        inputs_json: &str,
+        operation_id: &[u8],
+        context: Option<String>,
+        restore_only: bool,
+    ) -> Result<u32, JsValue> {
         if inputs_json.len() > workspace::MAX_BUNDLE_BYTES {
             return Err(failure(ErrorCode::InputLimit));
         }
@@ -610,6 +644,9 @@ impl WasmWorkspace {
                 return Err(failure(ErrorCode::InvalidOperation));
             }
             self.inner.prepare_batch_with_operation(&borrowed, parsed)
+        } else if restore_only {
+            self.inner
+                .prepare_restore_only_batch(&borrowed, id(operation_id)?)
         } else {
             self.inner.prepare_batch(&borrowed, id(operation_id)?)
         }

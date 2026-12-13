@@ -306,7 +306,13 @@ impl Workspace {
         operation: OperationContext,
     ) -> Result<PreparedChange> {
         validate_context(operation)?;
-        self.prepare_batch_internal(inputs, operation.id, Some(operation.occurred_at_ms), true)
+        self.prepare_batch_internal(
+            inputs,
+            operation.id,
+            Some(operation.occurred_at_ms),
+            true,
+            false,
+        )
     }
     pub fn prepare_recovery_with_operation(
         &self,

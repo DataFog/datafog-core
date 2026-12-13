@@ -490,7 +490,9 @@ export class Workspace {
   recall(text) { workspaceText(text, 1024 * 1024); return JSON.parse(workspaceCall(this.#state, "recall", text)); }
   /** Read-only review; returned candidates are never handoff permission. */
   review(input) { return JSON.parse(workspaceCall(this.#state,"review",workspaceReviewJson(input))); }
-  prepareReview(inputs, operationId) {
+  prepareReview(inputs, operationId) { return this.#prepareReview(inputs,operationId,"prepare_review"); }
+  prepareRestoreOnlyReview(inputs, operationId) { return this.#prepareReview(inputs,operationId,"prepare_restore_only_review"); }
+  #prepareReview(inputs, operationId, method) {
     workspaceBytes(operationId,16,true);
     if(!Array.isArray(inputs) || inputs.length===0) throw workspaceFailure("invalid_batch");
     if(inputs.length>32) throw workspaceFailure("resource_limit", "scan.input_too_large");
@@ -505,7 +507,7 @@ export class Workspace {
         parts.push(part);
       } catch(error) { const failure=error instanceof DataFogError?error:workspaceFailure("invalid_finding");failure.inputIndex=inputIndex;throw failure; }
     }
-    return new PreparedWorkspaceChange(this.#state,workspaceCall(this.#state,"prepare_review",`[${parts.join(",")}]`,operationId));
+    return new PreparedWorkspaceChange(this.#state,workspaceCall(this.#state,method,`[${parts.join(",")}]`,operationId));
   }
   prepareConversationSend(inputs, operation) {
     const context=workspaceOperation(operation);
@@ -586,12 +588,14 @@ export class Workspace {
     workspaceText(json, 16 * 1024 * 1024);
     return new PreparedWorkspaceChange(this.#state, workspaceCall(this.#state, "prepare", text, json, operationId));
   }
+  prepareRestoreOnly(text, findings, operationId) { return this.prepareRestoreOnlyBatch([{text, findings}],operationId); }
+  prepareRestoreOnlyBatch(inputs, operationId) { return this.#prepareBatch(inputs,operationId,undefined,true); }
   prepareBatch(inputs, operationId) {return this.#prepareBatch(inputs,operationId);}
   prepareBatchWithOperation(inputs,context) {
     const operation=workspaceOperation(context);
     return this.#prepareBatch(inputs,operation.id,operation.json);
   }
-  #prepareBatch(inputs, operationId,context) {
+  #prepareBatch(inputs, operationId,context,restoreOnly=false) {
     workspaceBytes(operationId, 16, true);
     if (!Array.isArray(inputs) || inputs.length === 0) throw workspaceFailure("invalid_batch");
     if (inputs.length > 32) throw workspaceFailure("resource_limit", "scan.input_too_large");
@@ -623,7 +627,7 @@ export class Workspace {
         throw failure;
       }
     }
-    return new PreparedWorkspaceChange(this.#state, workspaceCall(this.#state, "prepare_batch", `[${parts.join(",")}]`, operationId, context));
+    return new PreparedWorkspaceChange(this.#state, workspaceCall(this.#state, restoreOnly ? "prepare_restore_only_batch" : "prepare_batch", `[${parts.join(",")}]`, operationId, context));
   }
   activateSaved(change, expectedHead, savedHead) {
     const plan = workspacePlans.get(change);

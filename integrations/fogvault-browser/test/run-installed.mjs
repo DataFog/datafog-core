@@ -28,6 +28,7 @@ sourceFiles.push(path.join(root, 'fixtures/fogvault/record-binding-v1.json'));
 const sourceIdentity = () => Object.fromEntries(sourceFiles.map(file => [path.relative(root, file).split(path.sep).join('/'), hash(readFileSync(file))]));
 const before = sourceIdentity();
 const required = [
+  'restoration_policy_reopen',
   'create_approve_save_activate_lock_reopen_restore', 'literal_approval_and_foreign_plan_rejection_before_save',
   'occupied_creation_rejects_exact_duplicate_request_without_overwrite',
   'complete_head_cas_conflict_closes_stale_owner', 'authenticated_record_and_namespace_substitution_rejected',

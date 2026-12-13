@@ -196,6 +196,7 @@ pub(super) fn choice_identity(entity_type: &str, value: &str) -> Result<Identity
         return Err(error(ErrorCode::InvalidPolicy));
     }
     Ok(Identity {
+        restore_only: false,
         entity_type: entity_type.to_owned(),
         key: identity_key(value),
     })

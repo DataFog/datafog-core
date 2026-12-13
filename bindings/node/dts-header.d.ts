@@ -337,7 +337,7 @@ export interface WorkspacePolicyEdits {
   readonly choices: readonly {readonly entityType: string; readonly value: string; readonly disposition: WorkspaceChoiceDisposition | null}[];
 }
 export interface WorkspacePolicy {
-  readonly snapshotVersion: 1 | 2 | 3 | 4;
+  readonly snapshotVersion: 1 | 2 | 3 | 4 | 5;
   readonly defaultRule: "hide";
   readonly protectedTypes: readonly string[];
   readonly rules: readonly {readonly entityType: string; readonly rule: WorkspaceTypeRule}[];
@@ -350,8 +350,8 @@ export interface WorkspacePolicyPreview {
 export interface PreparedWorkspaceChange {
   /** Intent IDs are owned metadata, never proof of a send. */
   sendIntents(): readonly WorkspaceSendIntent[];
-  /** Warn before a saved format upgrade: beta.1 cannot open v2, and beta.1/beta.2 cannot open v3; Core 1.0 cannot open v4. */
-  snapshotFormat(): {readonly currentVersion: 1 | 2 | 3 | 4; readonly candidateVersion: 1 | 2 | 3 | 4};
+  /** Warn before a saved format upgrade: beta.1 cannot open v2, and beta.1/beta.2 cannot open v3; Core 1.0 cannot open v4. Core 2.0 cannot open v5. */
+  snapshotFormat(): {readonly currentVersion: 1 | 2 | 3 | 4 | 5; readonly candidateVersion: 1 | 2 | 3 | 4 | 5};
   /** Present only for settings edits; values are sensitive and remain local. */
   policyPreview(): WorkspacePolicyPreview | null;
   /** Requires a single-input plan. */

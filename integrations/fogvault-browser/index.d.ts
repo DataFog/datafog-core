@@ -60,8 +60,14 @@ export class FogVaultWorkspace {
   bufferedRestoreInConversation: Workspace['bufferedRestoreInConversation'];
   progressiveRestoreInConversation: Workspace['progressiveRestoreInConversation'];
   /** A second live preparation fails with resource_limit before Core clones state. */
+  /** Exact spelling, no new recall. Saving a new mapping upgrades to snapshot v5. */
+  prepareRestoreOnly(...args: Parameters<Workspace['prepare']>): WorkspaceVaultPlan;
   prepare(...args: Parameters<Workspace['prepare']>): WorkspaceVaultPlan;
+  /** Exact spelling, no new recall. Saving a new mapping upgrades to snapshot v5. */
+  prepareRestoreOnlyBatch(...args: Parameters<Workspace['prepareBatch']>): WorkspaceVaultPlan;
   prepareBatch(...args: Parameters<Workspace['prepareBatch']>): WorkspaceVaultPlan;
+  /** Exact spelling, no new recall. Saving a new mapping upgrades to snapshot v5. */
+  prepareRestoreOnlyReview(...args: Parameters<Workspace['prepareReview']>): WorkspaceVaultPlan;
   prepareReview(...args: Parameters<Workspace['prepareReview']>): WorkspaceVaultPlan;
   prepareConversationSend(...args: Parameters<Workspace['prepareConversationSend']>): WorkspaceVaultPlan;
   prepareObservedSend(...args: Parameters<Workspace['prepareObservedSend']>): WorkspaceVaultPlan;

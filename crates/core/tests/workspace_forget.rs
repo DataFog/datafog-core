@@ -225,3 +225,77 @@ fn more_than_the_live_entry_limit_can_be_retired_and_reopened() {
 fn label_counters_survive_more_than_the_live_entry_limit_of_retired_labels() {
     retirement_boundary_round_trip(true);
 }
+
+#[test]
+fn exact_restoration_is_independent_from_legacy_aliases_and_forgetting() {
+    use datafog_core::workspace::WorkspaceInput;
+    let mut workspace = Workspace::create([1; 16], [2; 16]).unwrap();
+    let legacy = commit(&mut workspace, "CUSTOM", "Orchid Delta", 3);
+    let values = [
+        "Orchid Delta",
+        "orchid  Delta",
+        "16",
+        "May",
+        "Zoë",
+        "16 Garden Road",
+    ];
+    let findings = values.map(|value| {
+        [finding(
+            if value == "16 Garden Road" {
+                "ADDRESS"
+            } else {
+                "CUSTOM"
+            },
+            value,
+        )]
+    });
+    let inputs: Vec<_> = values
+        .iter()
+        .zip(&findings)
+        .map(|(text, rows)| WorkspaceInput {
+            text,
+            findings: rows,
+        })
+        .collect();
+    let mut plan = workspace
+        .prepare_restore_only_batch(&inputs, [4; 16])
+        .unwrap();
+    let markers: Vec<_> = plan
+        .previews()
+        .unwrap()
+        .iter()
+        .map(|p| p.text.clone())
+        .collect();
+    assert_ne!(markers[0], legacy);
+    assert_ne!(markers[0], markers[1]);
+    let parent = plan.expected_head().unwrap();
+    let next = plan.candidate_head().unwrap();
+    workspace.activate_saved(&mut plan, parent, next).unwrap();
+    let mut bytes = workspace.export_bundle().unwrap();
+    let mut restored = Workspace::open_bundle(&bytes).unwrap();
+    assert_eq!(restored.policy().unwrap().snapshot_version, 5);
+    bytes[2] = 6;
+    assert!(Workspace::open_bundle(&bytes).is_err());
+    for (marker, value) in markers.iter().zip(values) {
+        assert_eq!(restored.restore(marker).unwrap(), value);
+    }
+    assert_eq!(restored.recall("Orchid Delta").unwrap().findings.len(), 1);
+    assert!(
+        restored
+            .recall("$16.22 May Zoë 16 Garden Road")
+            .unwrap()
+            .findings
+            .is_empty()
+    );
+    forget(&mut restored, &[&legacy], 5);
+    assert!(restored.recall("Orchid Delta").unwrap().findings.is_empty());
+    assert_eq!(restored.restore(&markers[0]).unwrap(), "Orchid Delta");
+    let enabled = commit(&mut restored, "CUSTOM", "May", 6);
+    assert_ne!(enabled, markers[3]);
+    forget(&mut restored, &[&markers[3]], 7);
+    let reopened = Workspace::open_bundle(&restored.export_bundle().unwrap()).unwrap();
+    assert_eq!(reopened.recall("May").unwrap().findings.len(), 1);
+    assert!(reopened.restore(&markers[3]).is_err());
+    assert_eq!(reopened.restore(&enabled).unwrap(), "May");
+    assert_eq!(reopened.restore(&markers[1]).unwrap(), "orchid  Delta");
+}

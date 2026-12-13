@@ -184,3 +184,45 @@ and cannot restore. A forgotten value seen again receives a new code. Retirement
 affects the current saved workspace, not older backups or text already returned
 to callers. `prepareForget` is available in Core WASM 1.1.0 and later, including
 the coordinated 2.0.0 packages.
+
+### Restoring a value without remembering it for detection
+
+The following methods require matching new Core WASM and adapter builds. They
+accept the same parameters and return the same review plans as their original
+counterparts. Callers must check both surfaces before offering this option.
+
+| Workspace and browser owner | Ordinary counterpart | Selection |
+| --- | --- | --- |
+| `prepareRestoreOnly(text, findings, operationId)` | `prepare` | Supplied findings |
+| `prepareRestoreOnlyBatch(inputs, operationId)` | `prepareBatch` | Supplied findings in each input |
+| `prepareRestoreOnlyReview(inputs, operationId)` | `prepareReview` | Combined scanner, manual and existing recall candidates |
+
+All three use one policy for the entire plan. The Rust methods are
+`prepare_restore_only_batch` (one or more inputs) and `prepare_restore_only_review`.
+Review, approval, encrypted commit and stale-plan checks still apply. Existing
+rules, exceptions and committed recall entries continue to apply. For a mixed
+review, validate the approved ranges before preparing supplied findings.
+Never fall back to a recall-eligible save when restoration-only was requested.
+
+Core 2.0.0 and the 2.0.0 adapter expose the ordinary methods, conversation
+intents and scoped restoration. Saving the first of two identical manual
+selections through ordinary review makes both positions eligible on reopen.
+The opt-in methods above keep the same original out of recall. The first new
+restoration-only entry upgrades the candidate bundle to v5. Check
+`plan.snapshotFormat()` before approval. **Core 2.0.0 cannot reopen v5.**
+Do not upgrade a production vault until every reader supports it.
+
+V5 adds a boolean to each live entry in the encrypted bundle. Old entries
+remain recall-eligible subject to policy. Restoration-only identity uses
+the exact type and spelling, so capitalization and whitespace round-trip
+even when a normalized legacy alias already exists. Distinct policies get
+distinct codes. Repeated identical restoration-only inputs reuse a code.
+Forgetting one code keeps the other intact. Explicit protection rules are
+host-owned scanner inputs and can remain in force independently.
+
+Saving a mapping grants no conversation access. For pre-masked text, use
+`prepareConversationSend` on the final message, then commit the corresponding
+`prepareObservedSend` only after trusted confirmation. Use
+`restoreReportInConversation` for scoped display and copy. Unscoped
+restoration remains available to the trusted owner and must never be used
+as a fallback when conversation verification fails.

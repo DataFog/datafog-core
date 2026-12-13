@@ -59,6 +59,7 @@ pub struct ReviewResult {
 fn hides(state: &State, finding: &Finding) -> bool {
     crate::denylist::is_explicit_deny(finding)
         || state.hides(&Identity {
+            restore_only: false,
             entity_type: finding.entity_type.clone(),
             key: identity_key(&finding.matched_text),
         })
