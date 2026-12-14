@@ -1,0 +1,42 @@
+---
+title: "2.1.0"
+description: "Restore selected text without adding future matches and keep remembered numbers from matching parts of amounts."
+---
+
+Core 2.1.0 adds restoration-only mappings and fixes how remembered numbers
+match inside amounts. The Core SDKs and Core-owned companion packages share
+version 2.1.0. The independent FogVault engine remains at 0.1.0.
+
+## Restore selected text without remembering it
+
+If a document contains “Orchid Delta” twice, you can mask one occurrence,
+save the mapping and restore its exact spelling later. The mapping adds no
+matches to future reviews. Existing aliases, explicit rules and scanner
+findings still apply.
+
+- In Node.js, WASM and the FogVault browser adapter, use
+  `prepareRestoreOnly`, `prepareRestoreOnlyBatch` or `prepareRestoreOnlyReview`.
+- In Rust, use `prepare_restore_only_batch` or `prepare_restore_only_review`.
+
+One policy applies to the entire plan. Approval and durable save are still
+required. Ordinary preparation methods retain their existing behavior.
+
+**Upgrade every reader before saving the first restoration-only mapping.**
+That save upgrades the workspace to snapshot v5. Core 2.0.0 and earlier
+cannot open it. Inspect the candidate snapshot version before approval.
+For browser integrations, upgrade both the WASM SDK and the adapter.
+
+## Keep amounts intact
+
+Remembering `16` no longer masks part of `$16.22` or `16,000`. It still
+matches whole values such as `$16` and `16%`. A space before a group of
+three digits also counts as a separator. Use tabs or newlines to separate
+adjacent numeric cells when possible.
+
+## Install
+
+```sh
+python -m pip install datafog-core==2.1.0 datafog-fogvault==2.1.0
+npm install --save-exact @datafog/node@2.1.0 @datafog/wasm@2.1.0
+cargo add datafog-core@=2.1.0
+```

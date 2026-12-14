@@ -6,6 +6,8 @@ Earlier release notes are in [docs/releases](docs/releases/).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-14
+
 ### Added
 
 - Rust, Node, WASM and the browser FogVault adapter can now save exact originals for restoration without adding future recall matches. This opt-in path upgrades saved workspaces to snapshot v5, which older readers cannot open.
