@@ -305,8 +305,14 @@ export class FogVaultWorkspace {
   progressiveRestore(...args) { return this.#stream('progressiveRestore', args); }
   bufferedRestoreInConversation(...args) { return this.#stream('bufferedRestoreInConversation', args); }
   progressiveRestoreInConversation(...args) { return this.#stream('progressiveRestoreInConversation', args); }
+  /** Exact spelling, no new recall. Saving a new mapping upgrades to snapshot v5. */
+  prepareRestoreOnly(...args) { return this.#prepare('prepareRestoreOnly', args); }
   prepare(...args) { return this.#prepare('prepare', args); }
+  /** Exact spelling, no new recall. Saving a new mapping upgrades to snapshot v5. */
+  prepareRestoreOnlyBatch(...args) { return this.#prepare('prepareRestoreOnlyBatch', args); }
   prepareBatch(...args) { return this.#prepare('prepareBatch', args); }
+  /** Exact spelling, no new recall. Saving a new mapping upgrades to snapshot v5. */
+  prepareRestoreOnlyReview(...args) { return this.#prepare('prepareRestoreOnlyReview', args); }
   prepareReview(...args) { return this.#prepare('prepareReview', args); }
   prepareConversationSend(...args) { return this.#prepare('prepareConversationSend', args); }
   prepareObservedSend(...args) { return this.#prepare('prepareObservedSend', args); }

@@ -18,6 +18,18 @@ export async function verifyNativeWorkspace(api, counters) {
   assert.deepEqual(workspace.head().commitId,[...id(52)]);
   const text="👋 Jane";
   const finding={entityType:"PERSON",matchedText:"Jane",range:api.workspaceByteRangeFromUtf16(text,3,7)};
+  for (const plan of [
+    workspace.prepareRestoreOnly(text, [finding], id(60)),
+    workspace.prepareRestoreOnlyReview([{text, scannerFindings: [], userSelections: [finding]}], id(61)),
+  ]) {
+    const bytes = plan.exportCandidateBundle();
+    const reopened = api.Workspace.openBundle(bytes);
+    bytes.fill(0);
+    assert.equal(reopened.restore(plan.preview().text), text);
+    assert.deepEqual(reopened.recall(text).findings, []);
+    reopened.close();
+    plan.discard();
+  }
   for (const confidence of [NaN,Infinity,-Infinity]) {
     throws(()=>workspace.prepare(text,[{...finding,confidence}],id(53)),"invalid_finding");
   }

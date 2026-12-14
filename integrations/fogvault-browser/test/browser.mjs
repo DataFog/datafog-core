@@ -49,6 +49,59 @@ window.coreFogVaultDone = (async () => {
   let failure;
   try {
     await init();
+    await record('restoration_policy_reopen', async () => {
+      const f = await make();
+      const text = 'Orchid Delta or Orchid Delta';
+      const input = {text, scannerFindings: [], userSelections: [{entityType:'CUSTOM',matchedText:'Orchid Delta',range:{unit:'utf8_bytes',start:0,end:12}}]};
+      const prepare = () => f.owner.prepareRestoreOnlyReview([input], randomId());
+      const discarded = prepare();
+      discarded.discard();
+      require(!f.owner.recall(text).findings.length,'discard leaked');
+      const saved = await f.owner.commit(prepare(), {approved:true});
+      const preview = saved.previews[0].text;
+      require(/^\[\[CUSTOM_\w+\]\] or Orchid Delta$/.test(preview),'wrong occurrence');
+      await f.owner.lock(); await f.vault.unlock(password);
+      const reopened = await FogVaultWorkspace.open({Workspace,vault:f.vault,recordId:f.recordId,expectedHead:saved.head});
+      require(reopened.restore(preview)===text,'restore failed');
+      require(reopened.recall(text).findings.length === 0, 'manual selection became a match');
+      require(!reopened.review({text, scannerFindings:[], userSelections:[]}).candidates.length, 'review recalled selection');
+      const empty = reopened.prepareReview([{text, scannerFindings:[], userSelections:[]}],randomId());
+      require(empty.preview().text === text, 'future review changed output');
+      empty.discard();
+      const logicalId = randomId(), surface = 'synthetic-exact';
+      const marker = preview.split(' ')[0];
+      const pending = reopened.prepareConversationSend([{input:{text:marker, scannerFindings:[], userSelections:[]},
+        conversation:{id:logicalId,surface,siteId:null,siteIdByteBudget:64}}], {id:randomId(), occurredAtMs:1});
+      const [intent] = pending.sendIntents();
+      await reopened.commit(pending,{approved:true});
+      await rejected(() => reopened.restoreReportInConversation(marker,logicalId), 'conversation_pending');
+      await reopened.commit(reopened.prepareObservedSend(intent,logicalId,surface,'thread-a',{id:randomId(),occurredAtMs:2}),{approved:true});
+      require(reopened.restoreInConversation(marker,logicalId)==='Orchid Delta','issued marker failed');
+      const values = ['16','May','Jóse Álvarez','16 Garden Road'];
+      const batch = values.map((value,i)=>({text:value, findings:[{entityType:i===3?'ADDRESS':'CUSTOM',matchedText:value,
+        range:{unit:'utf8_bytes',start:0,end:new TextEncoder().encode(value).length}}]}));
+      const approved = await reopened.commit(reopened.prepareRestoreOnlyBatch(batch,randomId()),{approved:true});
+      await reopened.lock(); await f.vault.unlock(password);
+      const again = await FogVaultWorkspace.open({Workspace,vault:f.vault,recordId:f.recordId,expectedHead:approved.head});
+      require(again.restoreInConversation(marker,logicalId)==='Orchid Delta','lost grant on reopen');
+      for(const [i,value] of values.entries()){
+        require(again.restore(approved.previews[i].text)===value,'batch restoration');
+        require(!again.recall(value).findings.length,'batch recall');
+        require(!again.review({text:value,scannerFindings:[],userSelections:[]}).candidates.length,'batch review');
+      }
+      require(!again.recall('$16.22').findings.length,'numeric recall');
+      const exact = again.prepareRestoreOnly(values[1],batch[1].findings,randomId());
+      require(exact.preview().text===approved.previews[1].text,'exact reuse failed'); exact.discard();
+      const rule = {text: values[1], scannerFindings: batch[1].findings, userSelections: []};
+      require(again.review(rule).candidates[0].selected, 'independent rule was suppressed');
+      require(!again.review({...rule, scannerFindings: []}).candidates.length, 'removed rule kept matching');
+      require(again.restore(approved.previews[1].text) === values[1], 'removing rule broke restoration');
+      const code = approved.previews[1].text.slice(-8, -2);
+      await again.commit(again.prepareForget([code], randomId()), {approved: true});
+      require(again.restoreReport(approved.previews[1].text).issues[0].kind === 'expired', 'retirement failed');
+      require(again.review(rule).candidates[0].selected, 'forget removed rule');
+      await again.close();
+    });
     await record('create_approve_save_activate_lock_reopen_restore', async () => {
       const f = await make(), text = '🦀 Email alice@example.test', plan = review(f.owner, text);
       const preview = plan.preview().text;

@@ -337,7 +337,7 @@ export interface WorkspacePolicyEdits {
   readonly choices: readonly {readonly entityType: string; readonly value: string; readonly disposition: WorkspaceChoiceDisposition | null}[];
 }
 export interface WorkspacePolicy {
-  readonly snapshotVersion: 1 | 2 | 3 | 4;
+  readonly snapshotVersion: 1 | 2 | 3 | 4 | 5;
   readonly defaultRule: "hide";
   readonly protectedTypes: readonly string[];
   readonly rules: readonly {readonly entityType: string; readonly rule: WorkspaceTypeRule}[];
@@ -350,8 +350,8 @@ export interface WorkspacePolicyPreview {
 export interface PreparedWorkspaceChange {
   /** Intent IDs are owned metadata, never proof of a send. */
   sendIntents(): readonly WorkspaceSendIntent[];
-  /** Warn before a saved format upgrade: beta.1 cannot open v2, and beta.1/beta.2 cannot open v3; Core 1.0 cannot open v4. */
-  snapshotFormat(): {readonly currentVersion: 1 | 2 | 3 | 4; readonly candidateVersion: 1 | 2 | 3 | 4};
+  /** Warn before a saved format upgrade: beta.1 cannot open v2, and beta.1/beta.2 cannot open v3; Core 1.0 cannot open v4. Core 2.0 cannot open v5. */
+  snapshotFormat(): {readonly currentVersion: 1 | 2 | 3 | 4 | 5; readonly candidateVersion: 1 | 2 | 3 | 4 | 5};
   /** Present only for settings edits; values are sensitive and remain local. */
   policyPreview(): WorkspacePolicyPreview | null;
   /** Requires a single-input plan. */
@@ -486,6 +486,8 @@ export class Workspace {
   review(input: WorkspaceReviewInput): WorkspaceReviewResult;
   /** Recompute review for every input. Any unresolved overlap rejects the whole batch before a plan exists. Approval and durable save remain required. */
   prepareReview(inputs: readonly WorkspaceReviewInput[], operationId: Uint8Array): PreparedWorkspaceChange;
+  /** Exact spelling, no new recall. Saving a new mapping upgrades to snapshot v5. */
+  prepareRestoreOnlyReview(inputs: readonly WorkspaceReviewInput[], operationId: Uint8Array): PreparedWorkspaceChange;
   operations(): readonly WorkspaceOperationRecord[];
   operationsPage(offset: number, limit: number): WorkspaceOperationPage;
   counts(): WorkspaceCounts;
@@ -516,8 +518,12 @@ export class Workspace {
   prepareRecovery(operationId: Uint8Array): PreparedWorkspaceChange;
   /** Supplied findings only: omissions are never proof of PII-free input; use prepareReview for combined recall. Committed full markers pass through; damaged/unknown markers and bare committed codes reject with markerIssues before a plan is created. Findings must not overlap markers. */
   prepare(text: string, findings: readonly WorkspaceFinding[], operationId: Uint8Array): PreparedWorkspaceChange;
+  /** Exact spelling, no new recall. Saving a new mapping upgrades to snapshot v5. */
+  prepareRestoreOnly(text: string, findings: readonly WorkspaceFinding[], operationId: Uint8Array): PreparedWorkspaceChange;
   /** Atomic batch: preserves order, validates committed markers, and applies aggregate limits. */
   prepareBatch(inputs: readonly WorkspaceInput[], operationId: Uint8Array): PreparedWorkspaceChange;
+  /** Exact spelling, no new recall. Saving a new mapping upgrades to snapshot v5. */
+  prepareRestoreOnlyBatch(inputs: readonly WorkspaceInput[], operationId: Uint8Array): PreparedWorkspaceChange;
   /** The trusted host must confirm atomic persistence first. Success consumes this plan and drops retained plans based on older heads; failure preserves current plans. */
   activateSaved(change: PreparedWorkspaceChange, expectedHead: WorkspaceHead, savedHead: WorkspaceHead): void;
   /** All-or-nothing; throws `invalid_marker` when `restoreReport` would list an issue. */

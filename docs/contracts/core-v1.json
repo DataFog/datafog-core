@@ -25,7 +25,7 @@
     "workspaceContractVersion"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "b09029e6a80d98ead5f1727691475ce8d235081dcc6ed77629e043eeef962ef8"
+   "declarationsSha256": "a06727c189400274ac097659eecbc3072244be7151434f0f7aaadfbfdfee58d2"
   },
   "wasm": {
    "runtime": "bindings/wasm/index.js",
@@ -47,7 +47,7 @@
     "workspaceContractVersion"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "99334de323b71dc3242e81f0dbe16a8f79039919fdda25844d6f99076a5c6e1f"
+   "declarationsSha256": "e892123c8d25341fa050c072495d9dcbe51081a0f9a692069b54e07e5fad8032"
   },
   "python": {
    "runtime": "bindings/python/python/datafog_core/__init__.py",
@@ -179,7 +179,7 @@
     "_WorkspaceTransformation",
     "panic_probe"
    ],
-   "declarationsSha256": "63b24d4efb2e9ed869841d6b0f3b56999154ca12219853caa287958104b6c81b"
+   "declarationsSha256": "52d2b2768b4254e4418fa1fead1a21ce5bf8d4fb5a65373e7fda1b6170d5e2bf"
   }
  },
  "workspaceErrorCodes": [
@@ -209,7 +209,8 @@
    1,
    2,
    3,
-   4
+   4,
+   5
   ],
   "keys": [
    {
@@ -460,7 +461,7 @@
     "WorkspaceVaultError"
    ],
    "declarationOnlyExports": [],
-   "declarationsSha256": "5cf322e39cb6a81c8fe5c4c703166453d94a26682a4573a5d8931c9f89e3f3be"
+   "declarationsSha256": "d9df9a70cd2e619d5eec56796abf19e57c46225a5494e5230e73b4f9308d3ec9"
   },
   "fogvault-legacy-browser": {
    "runtime": "integrations/fogvault-legacy-browser/index.mjs",

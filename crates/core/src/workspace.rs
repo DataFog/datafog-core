@@ -342,10 +342,12 @@ impl Drop for RestoreReport {
     }
 }
 
-/// Values of one type that differ only in letter case or spacing share an identity,
+/// Restoration-only mappings use a separate, exact spelling key.
+/// Other values of one type that differ only in letter case or spacing share an identity,
 /// so `JOHN SMITH` in one paste and `John  Smith` in the next get one marker.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct Identity {
+    restore_only: bool,
     entity_type: String,
     key: String,
 }
@@ -608,7 +610,16 @@ impl Workspace {
         inputs: &[ReviewInput<'_>],
         operation_id: PublicId,
     ) -> Result<PreparedChange> {
-        self.prepare_review_internal(inputs, operation_id, None, false)
+        self.prepare_review_internal(inputs, operation_id, None, false, false)
+    }
+    /// Stage exact, restorable mappings that never participate in later recall.
+    /// Existing recall-eligible aliases remain unchanged. First use requires snapshot v5.
+    pub fn prepare_restore_only_review(
+        &self,
+        inputs: &[ReviewInput<'_>],
+        operation_id: PublicId,
+    ) -> Result<PreparedChange> {
+        self.prepare_review_internal(inputs, operation_id, None, false, true)
     }
     fn prepare_review_internal(
         &self,
@@ -616,6 +627,7 @@ impl Workspace {
         operation_id: PublicId,
         occurred_at_ms: Option<u64>,
         explicit: bool,
+        restore_only: bool,
     ) -> Result<PreparedChange> {
         if inputs.is_empty() {
             return Err(error(ErrorCode::InvalidBatch));
@@ -678,7 +690,13 @@ impl Workspace {
                 findings,
             })
             .collect();
-        self.prepare_batch_internal(&borrowed, operation_id, occurred_at_ms, explicit)
+        self.prepare_batch_internal(
+            &borrowed,
+            operation_id,
+            occurred_at_ms,
+            explicit,
+            restore_only,
+        )
     }
 
     /// Stage recovery of this validated bundle under a fresh commit head.
@@ -745,7 +763,16 @@ impl Workspace {
         inputs: &[WorkspaceInput<'_>],
         operation_id: PublicId,
     ) -> Result<PreparedChange> {
-        self.prepare_batch_internal(inputs, operation_id, None, false)
+        self.prepare_batch_internal(inputs, operation_id, None, false, false)
+    }
+    /// Stage exact, restorable mappings that never participate in later recall.
+    /// Existing recall-eligible aliases remain unchanged. First use requires snapshot v5.
+    pub fn prepare_restore_only_batch(
+        &self,
+        inputs: &[WorkspaceInput<'_>],
+        operation_id: PublicId,
+    ) -> Result<PreparedChange> {
+        self.prepare_batch_internal(inputs, operation_id, None, false, true)
     }
     fn prepare_batch_internal(
         &self,
@@ -753,6 +780,7 @@ impl Workspace {
         operation_id: PublicId,
         occurred_at_ms: Option<u64>,
         explicit: bool,
+        restore_only: bool,
     ) -> Result<PreparedChange> {
         let state = self.state()?;
         if inputs.is_empty() {
@@ -792,19 +820,19 @@ impl Workspace {
         let mut previews = Vec::with_capacity(inputs.len());
         let mut output_bytes = 0usize;
         for (input_index, input) in inputs.iter().enumerate() {
-            let preview = self
-                .prepare_input(
-                    input.text,
-                    input.findings,
-                    operation_id,
-                    &committed,
-                    &mut codes,
-                    &mut candidate,
-                )
-                .map_err(|mut failure| {
-                    failure.input_index = Some(input_index);
-                    failure
-                })?;
+            let preview = Self::prepare_input(
+                restore_only,
+                input.text,
+                input.findings,
+                operation_id,
+                &committed,
+                &mut codes,
+                &mut candidate,
+            )
+            .map_err(|mut failure| {
+                failure.input_index = Some(input_index);
+                failure
+            })?;
             output_bytes = output_bytes.saturating_add(preview.text.len());
             if output_bytes > MAX_BUNDLE_BYTES {
                 return Err(WorkspaceError {
@@ -856,7 +884,7 @@ impl Workspace {
     }
 
     fn prepare_input(
-        &self,
+        restore_only: bool,
         text: &str,
         findings: &[WorkspaceFinding],
         operation_id: PublicId,
@@ -905,8 +933,13 @@ impl Workspace {
                 .ok_or_else(|| error(ErrorCode::InvalidFinding))?;
             let metadata = &findings[input_index];
             let identity = Identity {
+                restore_only,
                 entity_type: finding.entity_type.clone(),
-                key: identity_key(&finding.matched_text),
+                key: if restore_only {
+                    finding.matched_text.clone()
+                } else {
+                    identity_key(&finding.matched_text)
+                },
             };
             if !candidate.entries.contains_key(&identity) {
                 if candidate.entries.len() >= MAX_ENTRIES {
@@ -935,6 +968,9 @@ impl Workspace {
                 candidate
                     .counters
                     .insert(finding.entity_type.clone(), counter);
+                if restore_only {
+                    candidate.snapshot_version = 5;
+                }
                 candidate.entries.insert(identity.clone(), entry);
             }
             let entry = candidate

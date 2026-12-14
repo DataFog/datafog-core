@@ -60,7 +60,7 @@ impl Workspace {
             prepared_inputs: 0,
             transformed_spans: 0,
         })?;
-        candidate.snapshot_version = 4;
+        candidate.snapshot_version = candidate.snapshot_version.max(4);
         let bundle = Zeroizing::new(codec::encode_for_record(&candidate, false)?);
         Ok(PreparedChange {
             pending: Some(Pending {

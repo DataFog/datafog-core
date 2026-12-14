@@ -51,6 +51,13 @@ class ContractInventoryTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     CHECK.validate(self.root, manifest)
 
+    def test_v5_reader_requires_twelve_fields(self):
+        path = self.root / "crates/core/src/workspace/codec.rs"
+        source = path.read_text(encoding="utf-8")
+        path.write_text(source.replace("(5, Some(12))", "(5, Some(11))"), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "snapshot reader map shapes"):
+            CHECK.validate(self.root, self.manifest)
+
     def test_false_public_declaration_rejected(self):
         path = self.root / self.manifest["bindings"]["node"]["declarations"]
         with path.open("a", encoding="utf-8") as stream:

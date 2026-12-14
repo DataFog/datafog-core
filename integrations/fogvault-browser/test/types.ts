@@ -11,7 +11,7 @@ async function consumer(vault: FogVault, recordId: Uint8Array, namespace: Uint8A
   const report = owner.restoreReport(saved.previews[0].text);
   const expired: typeof report.issues[number]['kind'] = 'expired';
   const forgotten: WorkspaceVaultPlan = owner.prepareForget(['ABC123'] as const, crypto.getRandomValues(new Uint8Array(16)));
-  const format: 1 | 2 | 3 | 4 = forgotten.snapshotFormat().candidateVersion;
+  const format: 1 | 2 | 3 | 4 | 5 = forgotten.snapshotFormat().candidateVersion;
   const kind: ReturnType<Workspace['operations']>[number]['kind'] = 'forget';
   forgotten.discard();
   void expired; void format; void kind;

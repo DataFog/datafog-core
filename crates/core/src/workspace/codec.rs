@@ -113,12 +113,15 @@ fn encode_into(
     .u8(3)?
     .array(state.entries.len() as u64)?;
     for (identity, entry) in &state.entries {
-        e.array(5)?
+        e.array(if state.snapshot_version >= 5 { 6 } else { 5 })?
             .str(&identity.entity_type)?
             .str(&entry.display)?
             .str(&entry.code)?
             .bytes(&entry.issuance)?
             .u64(entry.counter)?;
+        if state.snapshot_version >= 5 {
+            e.bool(identity.restore_only)?;
+        }
     }
     e.u8(4)?.array(state.counters.len() as u64)?;
     for (label, counter) in &state.counters {
@@ -162,7 +165,7 @@ fn encode_into(
             .u64(counts.confirmed_handoffs)?
             .u64(counts.reported_blocked_attempts)?;
     }
-    if state.snapshot_version == 4 {
+    if state.snapshot_version >= 4 {
         e.u8(11)?.array(state.retired.len() as u64)?;
         for (code, retired) in &state.retired {
             e.array(5)?
@@ -210,7 +213,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<State> {
     let snapshot_version = d.u8()?;
     require(matches!(
         (snapshot_version, fields),
-        (1, Some(7)) | (2, Some(8)) | (3, Some(11)) | (4, Some(12))
+        (1, Some(7)) | (2, Some(8)) | (3, Some(11)) | (4, Some(12)) | (5, Some(12))
     ))?;
     key(&mut d, 1)?;
     let namespace = id(&mut d)?;
@@ -229,14 +232,13 @@ pub(super) fn decode(bytes: &[u8]) -> Result<State> {
     let mut codes = BTreeSet::new();
     let mut maximums: BTreeMap<String, u64> = BTreeMap::new();
     for _ in 0..count {
-        array(&mut d, 5)?;
+        array(&mut d, if snapshot_version >= 5 { 6 } else { 5 })?;
         let entity_type = d.str()?;
         require(valid_type(entity_type))?;
         let display = d.str()?;
         require(display.len() <= MAX_SOURCE_BYTES)?;
-        let key = identity_key(display);
         require(
-            !key.is_empty()
+            !display.trim().is_empty()
                 && marker_spans(display)?
                     .iter()
                     .all(|span| span.canonical.is_none()),
@@ -251,9 +253,15 @@ pub(super) fn decode(bytes: &[u8]) -> Result<State> {
             .entry(entity_type.to_owned())
             .and_modify(|v| *v = (*v).max(counter))
             .or_insert(counter);
+        let restore_only = snapshot_version >= 5 && d.bool()?;
         let identity = Identity {
+            restore_only,
             entity_type: entity_type.to_owned(),
-            key,
+            key: if restore_only {
+                display.to_owned()
+            } else {
+                identity_key(display)
+            },
         };
         let entry = Entry {
             display: display.to_owned(),
@@ -410,14 +418,14 @@ pub(super) fn decode(bytes: &[u8]) -> Result<State> {
         }
     }
     let mut retired = BTreeMap::new();
-    if snapshot_version == 4 {
+    if snapshot_version >= 4 {
         key(&mut d, 11)?;
         let count = d
             .array()?
             .ok_or_else(|| error(ErrorCode::InvalidSnapshot))?;
         // Retired codes accumulate across generations of live entries. The bundle
         // byte ceiling bounds retained rows; MAX_ENTRIES only caps live entries.
-        require(count > 0 && count <= bytes.len() as u64)?;
+        require((snapshot_version >= 5 || count > 0) && count <= bytes.len() as u64)?;
         for _ in 0..count {
             array(&mut d, 5)?;
             let label = d.str()?;
@@ -1013,6 +1021,7 @@ mod operation_tests {
             let display = format!("{index:02}{}", "x".repeat(length - 2));
             value.entries.insert(
                 Identity {
+                    restore_only: false,
                     entity_type: "CUSTOM".into(),
                     key: identity_key(&display),
                 },
@@ -1032,6 +1041,7 @@ mod operation_tests {
         entry.display = format!("16{}", "x".repeat(length - 2));
         value.entries.insert(
             Identity {
+                restore_only: false,
                 entity_type: identity.entity_type.clone(),
                 key: identity_key(&entry.display),
             },
