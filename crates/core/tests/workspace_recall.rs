@@ -260,3 +260,144 @@ fn result_source_index_and_matching_work_limits_fail_without_partial_success() {
         ErrorCode::InputLimit
     );
 }
+
+#[test]
+fn numeric_recall_does_not_split_amounts_even_after_reopen() {
+    let workspace = committed(&[("ADDRESS", "16")]);
+    let reopened = Workspace::open_bundle(&workspace.export_bundle().unwrap()).unwrap();
+    for current in [&workspace, &reopened] {
+        let text = "A purchase costs $16.22.";
+        let matches = current.recall(text).unwrap();
+        let review = current
+            .review(datafog_core::workspace::ReviewInput {
+                text,
+                scanner_findings: &[],
+                user_selections: &[],
+                corrections: &[],
+            })
+            .unwrap();
+        assert!(
+            matches.findings.is_empty() && review.candidates.is_empty(),
+            "raw: {:?}, selected: {:?}",
+            matches
+                .findings
+                .iter()
+                .map(|m| m.utf16_range)
+                .collect::<Vec<_>>(),
+            review
+                .candidates
+                .iter()
+                .map(|c| c.selected)
+                .collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn numeric_boundaries_preserve_whole_values_and_exact_offsets() {
+    let workspace = committed(&[
+        ("CUSTOM", "16"),
+        ("CUSTOM", "222"),
+        ("CUSTOM", "١٦"),
+        ("CUSTOM", "１６"),
+        ("CUSTOM", "16.22"),
+    ]);
+    for text in [
+        "-$16.23",
+        "($16,23)",
+        "18,16%",
+        "€16,222.00",
+        "£16.222,33",
+        "1,222,321",
+        "1'222",
+        "16 222",
+        "16\u{a0}222",
+        "16\u{202f}222",
+        "16\u{2009}222",
+        "السعر ١٦٫٨",
+        "٣٬١٦",
+        "金額：１６．５",
+        "保険 $16.22,777",
+        "1,16.22",
+        "x16",
+        "16a",
+    ] {
+        assert!(
+            workspace.recall(text).unwrap().findings.is_empty(),
+            "{text}"
+        );
+    }
+    for text in [
+        "16 Garden Road",
+        "16.",
+        "($16)",
+        "€16, next",
+        "16%",
+        "16\n2222",
+        "🧾 合計 $16.",
+        "16:00",
+        "16\t123",
+    ] {
+        let found = workspace.recall(text).unwrap().findings;
+        assert_eq!(found.len(), 1, "{text}");
+        let start = text.find("16").unwrap();
+        assert_eq!(
+            found[0].finding.byte_range,
+            TextRange {
+                start,
+                end: start + 2
+            }
+        );
+        let start = text[..start].encode_utf16().count();
+        assert_eq!(
+            found[0].utf16_range,
+            TextRange {
+                start,
+                end: start + 2
+            }
+        );
+    }
+    assert_eq!(workspace.recall("16 16").unwrap().findings.len(), 2);
+    let whole = workspace.recall("($16.22).").unwrap().findings;
+    assert_eq!(whole.len(), 1);
+    assert_eq!(whole[0].finding.matched_text, "16.22");
+}
+
+#[test]
+fn adjacent_numeric_groups_are_bounded_even_when_matches_are_dense() {
+    let workspace = committed(&[("CUSTOM", "16")]);
+    assert!(
+        workspace
+            .recall(&"$16.22 ".repeat(20000))
+            .unwrap()
+            .findings
+            .is_empty()
+    );
+    assert_eq!(
+        workspace
+            .recall(&"16; ".repeat(1000))
+            .unwrap()
+            .findings
+            .len(),
+        1000
+    );
+}
+
+#[test]
+fn scanner_findings_are_not_filtered_by_recall_boundaries() {
+    let workspace = committed(&[("CUSTOM", "16")]);
+    for label in ["CREDIT_CARD", "ACCOUNT_NUMBER", "PHONE"] {
+        let scanner = WorkspaceFinding::new(label, "16", TextRange { start: 1, end: 3 });
+        let review = workspace
+            .review(datafog_core::workspace::ReviewInput {
+                text: "$16.22",
+                scanner_findings: &[scanner],
+                user_selections: &[],
+                corrections: &[],
+            })
+            .unwrap();
+        assert_eq!(review.candidates.len(), 1);
+        assert_eq!(review.candidates[0].sources, [FindingSource::Scanner]);
+        assert!(review.candidates[0].selected);
+    }
+}

@@ -6,6 +6,8 @@ Earlier release notes are in [docs/releases](docs/releases/).
 
 ## [Unreleased]
 
+- Prevent remembered numbers from masking fragments of decimal and grouped amounts. Standalone numbers can still match.
+
 ## [2.0.0] - 2026-12-08
 
 ### Added
