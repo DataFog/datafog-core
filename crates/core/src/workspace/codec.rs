@@ -213,7 +213,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<State> {
     let snapshot_version = d.u8()?;
     require(matches!(
         (snapshot_version, fields),
-        (1, Some(7)) | (2, Some(8)) | (3, Some(11)) | (4 | 5, Some(12))
+        (1, Some(7)) | (2, Some(8)) | (3, Some(11)) | (4, Some(12)) | (5, Some(12))
     ))?;
     key(&mut d, 1)?;
     let namespace = id(&mut d)?;

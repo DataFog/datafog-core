@@ -485,9 +485,9 @@ export class Workspace {
   /** Combine supplied scanner/manual findings with committed recall, without plans or state mutation. */
   review(input: WorkspaceReviewInput): WorkspaceReviewResult;
   /** Recompute review for every input. Any unresolved overlap rejects the whole batch before a plan exists. Approval and durable save remain required. */
+  prepareReview(inputs: readonly WorkspaceReviewInput[], operationId: Uint8Array): PreparedWorkspaceChange;
   /** Exact spelling, no new recall. Saving a new mapping upgrades to snapshot v5. */
   prepareRestoreOnlyReview(inputs: readonly WorkspaceReviewInput[], operationId: Uint8Array): PreparedWorkspaceChange;
-  prepareReview(inputs: readonly WorkspaceReviewInput[], operationId: Uint8Array): PreparedWorkspaceChange;
   operations(): readonly WorkspaceOperationRecord[];
   operationsPage(offset: number, limit: number): WorkspaceOperationPage;
   counts(): WorkspaceCounts;
@@ -517,13 +517,13 @@ export class Workspace {
   /** Stage a fresh recovery head without changing saved markers. No text previews or handoff permission. */
   prepareRecovery(operationId: Uint8Array): PreparedWorkspaceChange;
   /** Supplied findings only: omissions are never proof of PII-free input; use prepareReview for combined recall. Committed full markers pass through; damaged/unknown markers and bare committed codes reject with markerIssues before a plan is created. Findings must not overlap markers. */
+  prepare(text: string, findings: readonly WorkspaceFinding[], operationId: Uint8Array): PreparedWorkspaceChange;
   /** Exact spelling, no new recall. Saving a new mapping upgrades to snapshot v5. */
   prepareRestoreOnly(text: string, findings: readonly WorkspaceFinding[], operationId: Uint8Array): PreparedWorkspaceChange;
-  prepare(text: string, findings: readonly WorkspaceFinding[], operationId: Uint8Array): PreparedWorkspaceChange;
   /** Atomic batch: preserves order, validates committed markers, and applies aggregate limits. */
+  prepareBatch(inputs: readonly WorkspaceInput[], operationId: Uint8Array): PreparedWorkspaceChange;
   /** Exact spelling, no new recall. Saving a new mapping upgrades to snapshot v5. */
   prepareRestoreOnlyBatch(inputs: readonly WorkspaceInput[], operationId: Uint8Array): PreparedWorkspaceChange;
-  prepareBatch(inputs: readonly WorkspaceInput[], operationId: Uint8Array): PreparedWorkspaceChange;
   /** The trusted host must confirm atomic persistence first. Success consumes this plan and drops retained plans based on older heads; failure preserves current plans. */
   activateSaved(change: PreparedWorkspaceChange, expectedHead: WorkspaceHead, savedHead: WorkspaceHead): void;
   /** All-or-nothing; throws `invalid_marker` when `restoreReport` would list an issue. */

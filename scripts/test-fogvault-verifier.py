@@ -24,6 +24,15 @@ class EvidenceTests(unittest.TestCase):
     def test_complete_browser_evidence_passes(self):
         gate.validate_browser(self.browser())
 
+    def test_browser_report_without_restoration_policy_rejects(self):
+        report = self.browser()
+        report["required_cases"].remove("restoration_policy_reopen")
+        report["result"]["cases"] = [
+            case for case in report["result"]["cases"] if case["id"] != "restoration_policy_reopen"
+        ]
+        with self.assertRaisesRegex(ValueError, "required case"):
+            gate.validate_browser(report)
+
     def test_browser_missing_duplicate_skipped_or_failed_cases_reject(self):
         original = self.browser()
         variants = []

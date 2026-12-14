@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "target/fogvault-integration"
 VAULT_REV = "f4dc492549b70f0bc44f5c6bf82fe3022353030f"
 BROWSER_CASES = {
+    "restoration_policy_reopen",
     "create_approve_save_activate_lock_reopen_restore",
     "literal_approval_and_foreign_plan_rejection_before_save",
     "complete_head_cas_conflict_closes_stale_owner",
