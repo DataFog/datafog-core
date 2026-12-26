@@ -53,11 +53,11 @@
     "test:package": "node ../../scripts/test-wasm-package.mjs"
   },
   "devDependencies": {
-    "playwright": "1.62.1",
-    "typescript": "7.0.2"
+    "playwright": "1.66.1",
+    "typescript": "7.1.2"
   },
   "dependencies": {
-    "@huggingface/tokenizers": "0.2.0",
+    "@huggingface/tokenizers": "0.3.0",
     "onnxruntime-web": "1.31.1"
   }
 }
